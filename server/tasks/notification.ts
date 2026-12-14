@@ -19,6 +19,7 @@ import plLocale from "../../i18n/locales/pl.json";
 import ukLocale from "../../i18n/locales/uk.json";
 import ptLocale from "../../i18n/locales/pt.json";
 import csLocale from "../../i18n/locales/cs.json";
+import uzLocale from "../../i18n/locales/uz.json";
 
 const runtimeConfig = useRuntimeConfig();
 
@@ -40,6 +41,7 @@ const textList: Record<string, Record<string, string>> = {
   uk: ukLocale,
   pt: ptLocale,
   cs: csLocale,
+  uz: uzLocale,
 };
 
 const dateLocales: Record<string, string> = {
@@ -53,6 +55,7 @@ const dateLocales: Record<string, string> = {
   uk: "uk-UA",
   pt: "pt-BR",
   cs: "cs-CZ",
+  uz: "uz-UZ",
 };
 
 const formatDate = (iso: string): string => {

@@ -218,6 +218,7 @@ export default defineNuxtConfig({
       { code: "uk", file: "uk.json" },
       { code: "pt", file: "pt.json" },
       { code: "cs", file: "cs.json" },
+      { code: "uz", file: "uz.json" },
     ],
   },
   nitro: {
