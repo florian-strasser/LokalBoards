@@ -8,6 +8,7 @@ import pl from "../../i18n/locales/pl.json";
 import uk from "../../i18n/locales/uk.json";
 import pt from "../../i18n/locales/pt.json";
 import cs from "../../i18n/locales/cs.json";
+import uz from "../../i18n/locales/uz.json";
 
 // The interface's own words, for text the server writes itself — a file to
 // download, say — in the instance's language. The same files the browser
@@ -15,7 +16,7 @@ import cs from "../../i18n/locales/cs.json";
 // it. English fills in anything a language is missing.
 
 const LOCALES: Record<string, Record<string, string>> = {
-  en, de, fr, es, it, nl, pl, uk, pt, cs,
+  en, de, fr, es, it, nl, pl, uk, pt, cs, uz,
 };
 
 export function serverText(language: string) {
