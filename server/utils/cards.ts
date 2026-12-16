@@ -42,6 +42,18 @@ export async function cardForBoard(db: any, id: number | string) {
   return (await attachAssignees(db, [card]))[0];
 }
 
+/**
+ * What the app lists of a card's files: everything but where each is kept,
+ * which older rows answer with the whole file in base64.
+ */
+export async function cardFiles(db: any, id: number | string) {
+  const [rows]: any = await db.execute(
+    "SELECT id, filename, filetype, filesize FROM attachments WHERE card = ? ORDER BY id ASC",
+    [id],
+  );
+  return rows;
+}
+
 export interface NewCard {
   name: string;
   content?: string;
@@ -155,6 +167,10 @@ const timeOf = (value: Date | string | null | undefined) =>
  * A card changed, with everything a change brings: its history, the people
  * told, reminders that fire again for a new due date, and the board and the
  * webhooks told.
+ *
+ * `filesChanged` sends the card's files along to the board, all of them: what
+ * arrives there replaces the list an open card shows. Left out, the list stays
+ * as it is.
  */
 export async function updateCard(
   db: any,
@@ -162,7 +178,7 @@ export async function updateCard(
   actorId: string,
   patch: CardPatch,
   broadcast: boolean,
-  attachments: any[] = [],
+  filesChanged = false,
 ) {
   const id = Number(card.id);
   const done = patch.done ?? !!card.status;
@@ -262,6 +278,7 @@ export async function updateCard(
   }
 
   const updated = await cardForBoard(db, id);
+  const attachments = broadcast && filesChanged ? await cardFiles(db, id) : undefined;
   emitToBoard(board.id, "updateCard", { boardId: board.id, attachments, card: updated }, broadcast);
   dispatchWebhooks({
     boardId: board.id,

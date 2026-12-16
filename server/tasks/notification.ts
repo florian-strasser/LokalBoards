@@ -20,6 +20,7 @@ import ukLocale from "../../i18n/locales/uk.json";
 import ptLocale from "../../i18n/locales/pt.json";
 import csLocale from "../../i18n/locales/cs.json";
 import uzLocale from "../../i18n/locales/uz.json";
+import { formatInLanguage } from "../../shared/utils/dateLocales";
 
 const runtimeConfig = useRuntimeConfig();
 
@@ -44,23 +45,9 @@ const textList: Record<string, Record<string, string>> = {
   uz: uzLocale,
 };
 
-const dateLocales: Record<string, string> = {
-  en: "en-US",
-  de: "de-DE",
-  fr: "fr-FR",
-  es: "es-ES",
-  it: "it-IT",
-  nl: "nl-NL",
-  pl: "pl-PL",
-  uk: "uk-UA",
-  pt: "pt-BR",
-  cs: "cs-CZ",
-  uz: "uz-UZ",
-};
-
 const formatDate = (iso: string): string => {
   try {
-    return new Date(iso).toLocaleString(dateLocales[language] || "en-US", {
+    return formatInLanguage(new Date(iso), language, {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",

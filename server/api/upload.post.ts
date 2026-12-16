@@ -1,5 +1,6 @@
 import { createError, defineEventHandler } from "h3";
-import { ATTACHMENTS, MAX_ATTACHMENT_BYTES } from "../utils/attachments";
+import { MAX_ATTACHMENT_BYTES } from "../../shared/utils/attachmentSize";
+import { ATTACHMENTS } from "../utils/attachments";
 import { requireUploader } from "../utils/auth";
 import { readUpload, writeUpload } from "../utils/fileUtils";
 

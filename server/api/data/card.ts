@@ -94,7 +94,7 @@ export default dataHandler({
         reminders: Array.isArray(reminders) ? reminders : undefined,
       },
       viaApiKey,
-      attachments,
+      added.length > 0,
     );
     return { card, attachments };
   },

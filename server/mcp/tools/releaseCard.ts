@@ -41,7 +41,7 @@ export default defineMcpTool({
         assigneeId: userId,
         removed: true,
       });
-      emitToBoard(board.id, "updateCard", { boardId: board.id, attachments: [], card: updated });
+      emitToBoard(board.id, "updateCard", { boardId: board.id, card: updated });
     }
 
     return jsonResult({ released: wasMine, card: serializeCard(updated) });

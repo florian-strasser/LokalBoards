@@ -86,7 +86,16 @@
                 </div>
             </div>
             <div v-else-if="addAttachments" class="w-full">
-                <div class="relative space-y-4 text-center">
+                <!-- Three steps: choosing files; one ring for all of them while
+                     they go, with nothing more to add until they are there; and
+                     what came of it, with the way back to the card and the way
+                     to more files. A file dropped beside the ring is caught
+                     here, or the browser would open it in place of the app and
+                     end the upload. -->
+                <div
+                    v-if="uploadStage === 'choose'"
+                    class="relative space-y-4 text-center"
+                >
                     <div
                         @click="fileInput?.click()"
                         @dragover.prevent="handleDragOver"
@@ -120,6 +129,64 @@
                         {{ $t("back") }}
                     </button>
                 </div>
+                <div
+                    v-else-if="uploadStage === 'sending'"
+                    class="flex flex-col items-center gap-4 text-center"
+                    @dragover.prevent
+                    @drop.prevent
+                >
+                    <ProgressRing
+                        :model-value="uploadProgress"
+                        :label="uploadingLabel"
+                        @full="uploadStage = 'done'"
+                    />
+                    <p class="text-gray">{{ uploadingLabel }}</p>
+                </div>
+                <Motion
+                    v-else
+                    class="flex flex-col items-center gap-6 text-center"
+                    :initial="{ opacity: 0, y: 8 }"
+                    :animate="{ opacity: 1, y: 0 }"
+                    :transition="{ duration: 0.3 }"
+                    @dragover.prevent
+                    @drop.prevent
+                >
+                    <div class="space-y-3">
+                        <component
+                            :is="attachedCount === sending.length ? CircleCheck : CircleAlert"
+                            class="mx-auto size-12 text-primary"
+                            aria-hidden="true"
+                        />
+                        <p class="text-xl text-dark dark:text-white" role="status">
+                            {{
+                                attachedCount === sending.length
+                                    ? $t("uploadComplete")
+                                    : $t("uploadAttached", {
+                                          attached: attachedCount,
+                                          total: sending.length,
+                                      })
+                            }}
+                        </p>
+                    </div>
+                    <!-- Side by side where they fit on one line each; on a phone
+                         one above the other, the way back to the card on top. -->
+                    <div class="flex w-full flex-col-reverse gap-2 sm:flex-row">
+                        <button
+                            type="button"
+                            @click="uploadStage = 'choose'"
+                            class="button grow cursor-pointer rounded-lg bg-primary/10 px-6 py-3 text-center text-primary hover:bg-primary/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
+                        >
+                            {{ $t("uploadMore") }}
+                        </button>
+                        <button
+                            type="button"
+                            @click="addAttachments = false"
+                            class="button grow cursor-pointer rounded-lg bg-primary px-6 py-3 text-center text-white hover:bg-primary-hover"
+                        >
+                            {{ $t("backToCard") }}
+                        </button>
+                    </div>
+                </Motion>
             </div>
             <div v-else>
                 <div class="flex gap-3 mb-4">
@@ -619,7 +686,10 @@ import {
     UserPlus,
     Upload,
     Repeat,
+    CircleCheck,
+    CircleAlert,
 } from "@lucide/vue";
+import { Motion } from "motion-v";
 
 // Dates render in the instance's timezone and language, identically on the
 // server and in the browser — see the composable.
@@ -759,7 +829,36 @@ const fileInput = ref(null); // hidden <input type="file"> for click-to-select
 // card opened for the first time.
 const editingDescription = ref(!!props.openInEditMode);
 const attachments = ref([...(props.card.attachments || [])]);
-const newAttachments = ref([]);
+// The upload view's step — "choose", "sending" or "done" — and the files of
+// the one upload there is at a time: each one's size and how much of it is
+// through, from 0 to 1. See processFiles.
+const uploadStage = ref("choose");
+const sending = ref([]);
+const attachedCount = ref(0);
+const settledCount = ref(0);
+// All of them together, by size. A file counts as through once the server has
+// it on the card, or has turned it down; sent but not yet stored stops just
+// short, so the ring is full only when the last one has arrived.
+const uploadProgress = computed(() => {
+    const weight = (file) => Math.max(file.size, 1);
+    const total = sending.value.reduce((sum, file) => sum + weight(file), 0);
+    if (!total) return 0;
+    const through = sending.value.reduce(
+        (sum, file) => sum + weight(file) * file.share,
+        0,
+    );
+    return Math.floor((through / total) * 100);
+});
+const uploadingLabel = computed(() =>
+    $t("uploadingFile", {
+        done: Math.min(settledCount.value + 1, sending.value.length),
+        total: sending.value.length,
+    }),
+);
+// Opened again for more, the view starts at choosing.
+watch(addAttachments, (open) => {
+    if (open && uploadStage.value === "done") uploadStage.value = "choose";
+});
 const comments = ref(props.card.comments || []);
 // Bumped after each saved change so the comment/activity timeline re-reads the
 // entry the server just recorded.
@@ -1049,58 +1148,80 @@ const handleDragOver = (event) => {
     isDragging.value = true;
 };
 
-// Function to upload file to server
-const uploadFileToServer = async (file) => {
-    try {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const response = await $fetch("/api/upload", {
-            method: "POST",
-            body: formData,
-        });
-
-        return response.url;
-    } catch (error) {
-        console.error("File upload failed:", error);
-        // Fallback to base64 for backward compatibility
-        return new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const base64Data = e.target.result.split(",")[1];
-                resolve(base64Data);
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-};
-
 // Upload and attach the given files (shared by drag-drop and the file picker).
+// One upload at a time: they go one after the other, each is on the card as
+// soon as it has arrived, and one that cannot be attached is named in a
+// message while the others carry on. The ring says when it has filled, and
+// the view moves on to what came of it.
 const processFiles = async (files) => {
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (ATTACHMENT_TYPES.includes(file.type)) {
-            const fileData = await uploadFileToServer(file);
+    if (uploadStage.value !== "choose") return;
+    const toast = (message) => nuxtApp.callHook("app:toast", { message });
 
-            const attachment = {
+    const accepted = [];
+    for (const file of files) {
+        if (!ATTACHMENT_TYPES.includes(file.type)) {
+            toast($t("wrongFileType"));
+        } else if (file.size > MAX_ATTACHMENT_BYTES) {
+            toast(
+                $t("fileTooLarge", {
+                    name: file.name,
+                    max: MAX_ATTACHMENT_BYTES / 1024 / 1024,
+                }),
+            );
+        } else {
+            accepted.push(file);
+        }
+    }
+    // Nothing to send: the view stays, for another choice.
+    if (!accepted.length) return;
+
+    sending.value = accepted.map((file) => ({ size: file.size, share: 0 }));
+    attachedCount.value = 0;
+    settledCount.value = 0;
+    uploadStage.value = "sending";
+
+    for (const [index, file] of accepted.entries()) {
+        // Read back, so that what is changed below is what is drawn.
+        const entry = sending.value[index];
+        try {
+            const filedata = await uploadFile(file, (share) => {
+                entry.share = share * 0.98;
+            });
+            await attachFile({
                 filename: file.name,
                 filetype: file.type,
                 filesize: file.size,
-                filedata: fileData,
-                isUrl:
-                    typeof fileData === "string" &&
-                    (fileData.startsWith("http") || fileData.startsWith("/")),
-            };
-
-            newAttachments.value.push(attachment);
-            await saveCard();
-        } else {
-            await nuxtApp.callHook("app:toast", {
-                message: $t("wrongFileType"),
+                filedata,
             });
+            attachedCount.value += 1;
+        } catch (error) {
+            console.error("Failed to attach a file:", error);
+            toast($t("uploadFailed", { name: file.name }));
         }
+        entry.share = 1;
+        settledCount.value += 1;
     }
-    addAttachments.value = false;
+};
+
+// Put an uploaded file on the card. The card may have been closed while the
+// file was on its way, and opened again and edited since: what this dialog
+// last showed is old by then, and saving it would undo those edits. So the
+// card is read again first, and the board and a dialog showing the card by now
+// are told here what everyone else hears from the server.
+let closed = false;
+onBeforeUnmount(() => {
+    closed = true;
+});
+const attachFile = async (file) => {
+    if (closed) await readCard();
+    const card = await sendCard([file]);
+    if (!closed) return;
+    const change = {
+        boardId: props.boardID,
+        card,
+        attachments: attachments.value,
+    };
+    for (const tell of socket.listeners("updateCard")) tell(change);
 };
 
 // Function to handle drop event
@@ -1235,6 +1356,16 @@ const onTitleCopy = (e: ClipboardEvent) => {
 };
 
 const saveCard = async () => {
+    try {
+        await sendCard();
+    } catch (err) {
+        console.error("Failed to save card:", err);
+    }
+};
+
+// The card as this dialog has it, sent to the server, with any `files` to add
+// to it. Throws when the server does not take it.
+const sendCard = async (files = []) => {
     if (cardTitle.value) {
         name.value = cardTitle.value.textContent || name.value;
     }
@@ -1257,53 +1388,49 @@ const saveCard = async () => {
         labels: cardLabels.value.map(({ id, name }) => ({ id, name })),
     });
 
-    try {
-        const response = await $fetch(`/api/data/card`, {
-            method: "PUT",
-            body: {
-                cardID: props.cardID,
-                name: name.value,
-                content: content.value,
-                status: currentStatus.value,
-                files: newAttachments.value,
-                dueDate: dueDate.value || null,
-                repeatEvery: repeatEvery.value || null,
-                assignees: assignees.value,
-                reminders: reminders.value,
-                labelIds: cardLabels.value.map((label) => label.id),
-            },
-        });
-        // The server decides what the card repeats as — it is the one that
-        // knows whether the rhythm survived the edit.
-        repeatEvery.value = response.card?.repeatEvery || "";
-        // Update the attachments list with the new attachments
-        if (response.attachments) {
-            attachments.value = [...attachments.value, ...response.attachments];
-            newAttachments.value = []; // Clear new attachments after saving
-        }
-
-        // Include the prefetched comments and attachment metadata so the
-        // board keeps a complete card object and the modal can be reopened
-        // without a layout shift. The people on it come back from the server
-        // with their names and pictures.
-        emits("card-updated", {
-            ...response.card,
-            comments: comments.value,
-            attachments: attachments.value.map(
-                ({ filedata, ...meta }) => meta,
-            ),
-            reminders: response.card.reminders ?? reminders.value,
-            labels: cardLabels.value.map(({ id, name }) => ({ id, name })),
-        });
-        socket.emit("cardUpdated", {
-            boardId: props.boardID,
-            attachments: attachments.value,
-            card: response.card,
-        });
-        activityVersion.value += 1;
-    } catch (err) {
-        console.error("Failed to save card:", err);
+    const response = await $fetch(`/api/data/card`, {
+        method: "PUT",
+        body: {
+            cardID: props.cardID,
+            name: name.value,
+            content: content.value,
+            status: currentStatus.value,
+            files,
+            dueDate: dueDate.value || null,
+            repeatEvery: repeatEvery.value || null,
+            assignees: assignees.value,
+            reminders: reminders.value,
+            labelIds: cardLabels.value.map((label) => label.id),
+        },
+    });
+    // The server decides what the card repeats as — it is the one that
+    // knows whether the rhythm survived the edit.
+    repeatEvery.value = response.card?.repeatEvery || "";
+    // Update the attachments list with the new attachments
+    if (response.attachments) {
+        attachments.value = [...attachments.value, ...response.attachments];
     }
+
+    // Include the prefetched comments and attachment metadata so the
+    // board keeps a complete card object and the modal can be reopened
+    // without a layout shift. The people on it come back from the server
+    // with their names and pictures.
+    emits("card-updated", {
+        ...response.card,
+        comments: comments.value,
+        attachments: attachments.value.map(
+            ({ filedata, ...meta }) => meta,
+        ),
+        reminders: response.card.reminders ?? reminders.value,
+        labels: cardLabels.value.map(({ id, name }) => ({ id, name })),
+    });
+    socket.emit("cardUpdated", {
+        boardId: props.boardID,
+        attachments: attachments.value,
+        card: response.card,
+    });
+    activityVersion.value += 1;
+    return response.card;
 };
 
 // A second card with the same title, description, checklist, due date,
@@ -1472,6 +1599,12 @@ onBeforeUnmount(() => {
     socket.emit("leaveCard", { cardID: props.cardID });
 });
 
+// The card as the server has it now, files and all.
+const readCard = async () => {
+    const fresh = await $fetch(`/api/data/card?cardID=${props.cardID}`);
+    if (fresh?.card) handleCardUpdated(fresh.card, fresh.attachments);
+};
+
 // A card left open in a tab that was away shows what it was when the tab left.
 // Back again, it reads itself — unless its description is being written at
 // that moment, which is somebody's unsaved work and not to be replaced by the
@@ -1480,8 +1613,7 @@ onBeforeUnmount(() => {
 const resyncCard = async () => {
     if (editingDescription.value) return;
     try {
-        const fresh = await $fetch(`/api/data/card?cardID=${props.cardID}`);
-        if (fresh?.card) handleCardUpdated(fresh.card, fresh.attachments);
+        await readCard();
     } catch (error) {
         console.error("Could not refresh the card:", error);
     }

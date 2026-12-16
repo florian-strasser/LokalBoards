@@ -182,6 +182,9 @@ html[lang="it"] .search-shell {
 html[lang="en"] .search-shell {
     --search-max: 391px; /* English */
 }
+html[lang="uz"] .search-shell {
+    --search-max: 392px; /* Uzbek */
+}
 html[lang="es"] .search-shell {
     --search-max: 397px; /* Spanish */
 }

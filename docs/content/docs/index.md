@@ -12,9 +12,9 @@ over an internal Socket.IO connection. It also ships an
 [MCP server](/docs/mcp-server), so an assistant can work a board through an API
 key you issue or a connection you approve, and can revoke either.
 
-The interface is available in ten languages: English, German, French, Spanish,
-Italian, Dutch, Polish, Ukrainian, Portuguese and Czech. Pick one with
-`NUXT_LANGUAGE`.
+The interface is available in eleven languages: English, German, French,
+Spanish, Italian, Dutch, Polish, Ukrainian, Portuguese, Czech and Uzbek. Pick
+one with `NUXT_LANGUAGE`.
 
 ## The quickest start
 

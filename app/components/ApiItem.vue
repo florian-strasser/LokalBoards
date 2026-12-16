@@ -54,16 +54,18 @@ const emits = defineEmits(["key-deleted"]);
 
 const deleteKeyModal = ref(false);
 
-const formattedExpires = computed(() => {
-    if (!props.expires) return "";
-    return new Intl.DateTimeFormat("de-DE", {
+// In the instance's language, like every other date: this one was German
+// whatever the language was.
+const { formatServerDate } = useServerDate();
+const formattedExpires = computed(() =>
+    formatServerDate(props.expires, {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
-    }).format(props.expires);
-});
+    }),
+);
 
 const openDeleteKeyModal = () => {
     deleteKeyModal.value = true;

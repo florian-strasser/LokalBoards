@@ -129,6 +129,7 @@ describe("in the instance's language", () => {
   it("loads only languages there are names for", async () => {
     expect(await loadEmojiLanguage("en")).toBeNull();
     expect(await loadEmojiLanguage("cs")).toBeNull();
+    expect(await loadEmojiLanguage("uz")).toBeNull();
     expect((await loadEmojiLanguage("de"))?.length).toBeGreaterThan(1800);
   });
 });

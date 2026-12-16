@@ -15,15 +15,7 @@
 // The language comes from NUXT_LANGUAGE and the timezone from the server
 // process (TZ), both carried to the client via useState — see
 // plugins/i18n-locale.ts and plugins/timezone.ts.
-const DATE_LOCALES: Record<string, string> = {
-  en: "en-US",
-  de: "de-DE",
-  fr: "fr-FR",
-  es: "es-ES",
-  it: "it-IT",
-  nl: "nl-NL",
-  pl: "pl-PL",
-};
+// How a language writes a date: shared/utils/dateLocales.ts.
 
 export const useServerDate = () => {
   const language = useState<string>(
@@ -42,7 +34,7 @@ export const useServerDate = () => {
     if (!value) return "";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString(DATE_LOCALES[language.value] ?? "en-US", {
+    return formatInLanguage(date, language.value, {
       ...options,
       timeZone: timeZone.value,
     });

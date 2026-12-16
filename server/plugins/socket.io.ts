@@ -2,6 +2,7 @@ import type { NitroApp } from "nitropack";
 import { Server as Engine } from "engine.io";
 import { Server } from "socket.io";
 import { defineEventHandler } from "h3";
+import { WebSocketServer } from "ws";
 import { setServerSocket } from "../utils/socket";
 import { setupDatabase } from "../../app/lib/databaseSetup";
 import { authorizeBoard, resolveSessionToken } from "../utils/auth";
@@ -24,6 +25,19 @@ export default defineNitroPlugin((nitroApp: NitroApp) => {
   setServerSocket(io);
 
   io.bind(engine);
+
+  // Nitro hands WebSocket connections over through crossws, which carries a
+  // copy of `ws` compiled into its own files. No update and no audit reaches
+  // that copy, and in it anybody could fill the server's memory until it
+  // stopped, without signing in: send pings and never read the answers. The
+  // package itself, kept current in package.json, takes the connections
+  // instead. This has to be set before the server starts listening, as it is
+  // here: the options are read once, then.
+  const { options } = nitroApp.h3App;
+  options.websocket = {
+    ...options.websocket,
+    wss: new WebSocketServer({ noServer: true }),
+  } as typeof options.websocket;
 
   const db = setupDatabase();
 

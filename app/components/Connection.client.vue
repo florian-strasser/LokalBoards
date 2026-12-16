@@ -78,8 +78,16 @@ const onAddCard = ({ card, boardId, after }) => {
     if (isThisBoard(boardId)) emits("card-created", card, after);
 };
 
-const onUpdateCard = ({ card, boardId }) => {
-    if (isThisBoard(boardId)) emits("card-updated", card);
+// `attachments` is the card's whole list of files, there only when somebody
+// sends it. The board keeps it with the card, so a card opened later shows the
+// files its tile already counts.
+const onUpdateCard = ({ card, attachments, boardId }) => {
+    if (!isThisBoard(boardId)) return;
+    if (!attachments) return emits("card-updated", card);
+    emits("card-updated", {
+        ...card,
+        attachments: attachments.map(({ filedata, ...meta }) => meta),
+    });
 };
 
 const onMovedCard = ({ cardId, fromAreaId, toAreaId, newIndex, boardId }) => {

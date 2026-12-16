@@ -184,8 +184,8 @@ export function searchEmoji(index: EmojiEntry[], query: string, limit = 8): Emoj
 
 // The languages emojibase has names for. Each is a file of its own, fetched the
 // first time someone reaches for an emoji, and only for the instance's own
-// language. Czech is not among them, and English needs none: the editor's own
-// list is English already.
+// language. Czech and Uzbek are not among them, and English needs none: the
+// editor's own list is English already.
 const LANGUAGES: Record<string, () => Promise<{ default: LocalizedEmoji[] }>> = {
   de: () => import("emojibase-data/de/compact.json"),
   es: () => import("emojibase-data/es/compact.json"),

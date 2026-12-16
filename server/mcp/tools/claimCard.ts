@@ -42,7 +42,7 @@ export default defineMcpTool({
     const card = await cardForBoard(db, id);
 
     if (claimed && wasFree) {
-      emitToBoard(board.id, "updateCard", { boardId: board.id, attachments: [], card });
+      emitToBoard(board.id, "updateCard", { boardId: board.id, card });
       await recordCardActivity(id, "assigned", userId, { assigneeId: userId });
       dispatchWebhooks({
         boardId: board.id,

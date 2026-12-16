@@ -4,7 +4,7 @@ import { csvCell, csvDate, csvSeparator, toCsv } from "../server/utils/csv";
 describe("csvSeparator", () => {
   it("is a comma in English and a semicolon where a comma is the decimal point", () => {
     expect(csvSeparator("en")).toBe(",");
-    for (const language of ["de", "fr", "es", "it", "nl", "pl", "uk", "pt", "cs"]) {
+    for (const language of ["de", "fr", "es", "it", "nl", "pl", "uk", "pt", "cs", "uz"]) {
       expect(csvSeparator(language)).toBe(";");
     }
     expect(csvSeparator("")).toBe(",");

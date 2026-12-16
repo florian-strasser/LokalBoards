@@ -1,3 +1,33 @@
+## v0.44.0
+
+### Security
+
+- **Nobody can stop the server by pinging it.** A WebSocket connection that sent pings and never read the answers made the server keep every answer in memory until there was none left and it stopped. It took no account, only the address. Such a connection is closed now after sixty unread answers. The fix is in `ws` 8.23, and updating it would not have been enough: live connections were served by an older copy of it built into another package (`crossws`), which no update reaches and no audit sees. They are served by `ws` itself now.
+- **The server's other live-connection package, Engine.IO, is at 6.6.13.** A request sent to it in very many tiny pieces took far more memory than its size. It is refused early now. A second fix in that release, for a crash on a broken-off connection, is for a way of starting Engine.IO that LokalBoards does not use.
+- **Vue I18n 11.4.29 and DOMPurify 3.5.1.** Their advisories are about options LokalBoards does not set.
+- **`tar` 8, `cross-spawn`, `terser`, `minimatch` and, for the documentation site, `fast-xml-parser`** are updated for 29 further advisories, 23 of them in `tar`. They take part in building LokalBoards and are not in what you run, except `minimatch`, whose advisory is a minor one.
+
+### Changes
+
+- **Uzbek.** With `NUXT_LANGUAGE=uz` the interface, the e-mails and the files the server writes itself are in Uzbek, in the Latin script — contributed in [#16](https://github.com/florian-strasser/LokalBoards/pull/16). Dates are written the Uzbek way too, `18-dek, 15:30`, in every browser: Chrome and the browsers built on it carry no Uzbek dates and wrote `M12 18` instead, so LokalBoards brings the month names along itself.
+- **Dates are written the way the instance's language writes them, everywhere.** On the page, Ukrainian, Portuguese and Czech showed them the American way while their e-mails were right, and an API key's expiry was written in German whatever the language. There is one list of how each language writes a date now, and the page and the e-mails both use it.
+- **An upload shows how far it has come.** Between choosing files for a card and finding them there, nothing said that anything was happening, and with a few megabytes that takes a while. A ring now fills with the share of the files that has arrived, as LokalTransfer's does, and says which file is going; nothing more can be added until they are all there. Once the ring is full, the view says what came of it — all attached, or how many of them — and offers the way back to the card or to more files.
+- **A file that is too big is turned down before it is sent.** Files can be up to 50 MB. A bigger one was sent in full first, twice, and then left out without a word.
+
+### Fixes
+
+- **A card stays editable after a file that could not be attached.** A file the server did not take was sent again with every later change to the card, and each of those changes was refused along with it: nothing could be saved any more until the card was closed, and nothing said so. A file that fails is named in a message now, and the card is left as it was.
+- **Closing a card during an upload no longer undoes what is changed in the meantime.** When the file had arrived, the card was saved as it had been when it was closed, over any edit made since. The file is added to the card as it is by then, and the board and a reopened card show it at once.
+- **An agent changing a card no longer empties its list of attachments.** A card that was open while something changed it over MCP, or over the API with a key, showed no attachments from then on, although it still had them. A file added that way now joins the others in the list, and a file anybody adds to a card that is closed on your board is there when you open it; until now it was counted on the tile and missing inside.
+- **`npm run dev` starts again.** Since Nuxt 4.7.0, in v0.43.0, it stopped with `Cannot find package '@nuxt/devtools-kit'`: the MCP module needs it while developing and does not say so, and Nuxt no longer brings it along. A built LokalBoards was not affected.
+- **Dates no longer change in Safari as the page loads.** Safari joins a date with a month name to its time with a word — `Dec 18 at 03:30 PM`, `18 déc. à 15:30`, `18 gru o 15:30` — where the server writes `Dec 18, 03:30 PM`, so a card's due date, a search result or My work showed the one and then the other, in English, French and Polish. They are joined by the comma everywhere now.
+- The message about a wrong file type named HTML, which cannot be attached, and not CSV, which can.
+
+### Contributors
+
+- Florian Strasser ([@florian-strasser](https://github.com/florian-strasser))
+- usmonaliyev99 ([@usmonaliyev99](https://github.com/usmonaliyev99))
+
 ## v0.43.0
 
 ### Security

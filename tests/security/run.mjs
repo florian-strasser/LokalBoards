@@ -7,8 +7,9 @@
 // file has to be what it claims and point nowhere else, that whatever is
 // stored already is only ever shown in a tab when it is a picture or a PDF,
 // that pages carry the headers that hold the rest, that the instance's colour
-// settings cannot add markup to a page, and that somebody who may only look at
-// a board cannot announce changes to the others on it.
+// settings cannot add markup to a page, that somebody who may only look at a
+// board cannot announce changes to the others on it, and that a connection
+// which only takes is closed before it fills the server's memory.
 //
 // Requires a built app (`npm run build`) and the credentials in `.env.local`.
 // Creates and drops a database of its own; it never touches an existing one.
@@ -17,6 +18,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import mysql from "mysql2/promise";
 import { io } from "socket.io-client";
+import { WebSocket } from "ws";
 
 const env = Object.fromEntries(
   fs.readFileSync(".env.local", "utf8").split("\n")
@@ -293,6 +295,21 @@ try {
   arrived = heard(asEditor, "updateBoard");
   asOwner.emit("boardUpdated", { boardID: boardId, boardName: "Files, renamed" });
   check("as they are by the owner", !!(await arrived));
+
+  // Every ping is answered, and an answer nobody reads stays in memory. No
+  // sign-in is needed to connect, so nothing but this limit is in the way.
+  const flood = new WebSocket(`${BASE.replace("http", "ws")}/socket.io/?EIO=4&transport=websocket`);
+  flood.on("error", () => {});
+  await new Promise((r) => flood.on("open", r));
+  flood.pause();
+  flood._socket.pause();
+  let pings = 0;
+  while (flood.readyState === WebSocket.OPEN && pings < 20000) {
+    for (let i = 0; i < 500; i++, pings++) flood.ping(Buffer.alloc(125));
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  check("a connection that sends pings and reads no answers is closed", flood.readyState !== WebSocket.OPEN, `after ${pings} pings`);
+  flood.terminate();
 
   // ----------------------------------------------------- one link, once ----
   console.log("\npassword links");

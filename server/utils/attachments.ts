@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { MAX_ATTACHMENT_BYTES } from "../../shared/utils/attachmentSize";
 import { fail } from "./endpoint";
 import {
   getFileExtension,
@@ -36,8 +37,6 @@ export const ATTACHMENTS: UploadKinds = {
   "image/png": { extension: "png", magic: [0x89, 0x50, 0x4e, 0x47] },
   "application/zip": { extension: "zip", magic: [0x50, 0x4b, 0x03, 0x04] },
 };
-
-export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
 // What a file brought by an import may say it is: what a card can hold, and
 // the pictures and plain text other tools keep as attachments besides. Text
