@@ -1,3 +1,9 @@
+## v0.44.1
+
+### Internal
+
+- **The dates test no longer trips code scanning.** CodeQL flagged two alerts in `tests/dates`, new in v0.44.0. The test turned the server's HTML into text with regular expressions: they decoded `&amp;` before the other entities, so `&amp;quot;` would have come out as `"` (`js/double-escaping`), and they left out `<script>` but not `<SCRIPT>` (`js/bad-tag-filter`). The test reads only the page LokalBoards serves it, which has neither, so no result was wrong. Now it opens the page a second time in the browser, with JavaScript turned off: that is what the server wrote, read the way the browser reads it, and it is compared with the page once the app has run. No HTML is handled by hand any more, so there is nothing left to flag. It still fails on Safari's `Dec 18 at 03:30 PM`.
+
 ## v0.44.0
 
 ### Security

@@ -101,20 +101,40 @@ try {
   await c.end();
   const address = `${BASE}/board/${board.insertId}?card=${card.insertId}`;
 
+  // The board, signed in, with or without the app running in it.
+  const open = async (browser, javaScriptEnabled) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, javaScriptEnabled });
+    await context.addCookies([{ name: "session_token", value: cookie.split("=").slice(1).join("="), domain: "127.0.0.1", path: "/" }]);
+    return { context, page: await context.newPage() };
+  };
+  // The text on a page, piece by piece, leaving out scripts and styles. It is
+  // read from the page rather than from the HTML, so tags and entities are
+  // taken the way the browser takes them. The walk has no filter function
+  // because a page without JavaScript cannot call one.
+  const textOf = (page) => page.evaluate(() => {
+    const texts = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!walker.currentNode.parentElement.closest("script, style")) texts.push(walker.currentNode.textContent.trim());
+    }
+    return texts;
+  });
+
   browsers = [await chromium.launch(), await webkit.launch()];
   for (const language of LANGUAGES) {
     await halt();
     await start(language);
-    // What the server wrote, as text: tags out, entities as the browser reads them.
-    const html = await (await fetch(address, { headers: { cookie } })).text();
-    const served = html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, "\n")
-      .replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"');
 
     for (const browser of browsers) {
       const engine = browser.browserType().name();
-      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-      await context.addCookies([{ name: "session_token", value: cookie.split("=").slice(1).join("="), domain: "127.0.0.1", path: "/" }]);
-      const page = await context.newPage();
+      // What the server wrote: the page with JavaScript off, so nothing has
+      // written a date again yet.
+      const served = await open(browser, false);
+      await served.page.goto(address, { waitUntil: "load" });
+      const written = (await textOf(served.page)).join("\n");
+      await served.context.close();
+
+      const { context, page } = await open(browser, true);
       const mismatches = [];
       page.on("console", (message) => { if (/hydrat|mismatch/i.test(message.text())) mismatches.push(message.text().slice(0, 120)); });
       await page.goto(address, { waitUntil: "networkidle" });
@@ -122,16 +142,8 @@ try {
       await page.waitForTimeout(800);
 
       // Every piece of text with a time in it: the tile, the card, the comment.
-      const dates = await page.evaluate(() => {
-        const found = new Set();
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (walker.nextNode()) {
-          const text = walker.currentNode.textContent.trim();
-          if (/\d{1,2}:\d{2}/.test(text) && text.length < 60) found.add(text);
-        }
-        return [...found];
-      });
-      const unknown = dates.filter((text) => !served.includes(text));
+      const dates = [...new Set((await textOf(page)).filter((text) => /\d{1,2}:\d{2}/.test(text) && text.length < 60))];
+      const unknown = dates.filter((text) => !written.includes(text));
       check(`${language} in ${engine}: the dates on the page are the server's`,
         dates.length >= 2 && unknown.length === 0, unknown.length ? JSON.stringify(unknown) : dates.join(" · "));
       check(`${language} in ${engine}: and nothing changed as it loaded`, mismatches.length === 0, mismatches.join(" "));
