@@ -8,6 +8,7 @@
                 {{ $t("settingsChangePassword") }}
             </h2>
             <PasswordForm />
+            <TwoFactorSettings />
             <ApiList />
             <ConnectedApps />
             <WebhookList />

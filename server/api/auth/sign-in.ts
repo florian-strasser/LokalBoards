@@ -1,4 +1,5 @@
 import { createSession } from "../../utils/auth";
+import { startSignIn, twoFactorStateOf } from "../../utils/twoFactor";
 import {
   dummyPasswordCheck,
   isEmail,
@@ -57,6 +58,17 @@ export default authHandler("POST", "anyone", async ({ event, db }) => {
   }
 
   if (!(await bcrypt.compare(password, accounts[0].password))) refuse();
+
+  // The right password, and an account that asks for a code as well: the code
+  // goes to its address, and the session waits for it (see twoFactor.ts). Only
+  // now, after the password, so the answer says nothing about an account to
+  // somebody who does not know it.
+  if (twoFactorStateOf(user).enabled) {
+    const started = await startSignIn(event, db, user.id);
+    if (started === "busy") fail(429, "too_many_requests");
+    if (started !== "sent") fail(503, "two_factor_send_failed");
+    return { data: { twoFactor: true, callbackURL } };
+  }
 
   const sessionResult = await createSession(event, user.id);
   if (sessionResult.error) {

@@ -55,6 +55,11 @@ export default authHandler("POST", "admin", async ({ event, db, session }) => {
       userId,
     ]);
 
+    // A sign-in code still on its way.
+    await conn.execute("DELETE FROM `two_factor_codes` WHERE `userId` = ?", [
+      userId,
+    ]);
+
     // The rows that pointed at them from other people's boards. An invitation
     // left behind names an account that is no longer there, and every board
     // it belongs to then renders a member with no name — which used to take

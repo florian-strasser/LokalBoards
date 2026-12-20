@@ -16,6 +16,7 @@ const DATA_TABLES = [
   "notifications",
   "saml_assertions_seen",
   "session",
+  "two_factor_codes",
   "user",
   "verification",
   "webhooks",

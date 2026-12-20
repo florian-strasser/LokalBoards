@@ -328,9 +328,19 @@ export async function requireUploader(event: any): Promise<string> {
 // generic) error message the caller should return verbatim.
 export type AuthFailure = { ok: false; status: number; error: string };
 
+// Somebody who may see a board but not change it.
 const UNAUTHORIZED: AuthFailure = {
   ok: false,
   status: 403,
+  error: "Unauthorized access",
+};
+// Nobody signed in and no key, or a key that is not valid: 401, as the API
+// documentation promises. It was a 403 like the one above, so a page whose
+// session had run out could not tell that from a board it may not open, and
+// said "You don't have access to this board" instead of going to sign-in.
+const SIGNED_OUT: AuthFailure = {
+  ok: false,
+  status: 401,
   error: "Unauthorized access",
 };
 // Returned when a user has NO access to a board that exists — deliberately the
@@ -386,7 +396,7 @@ export async function resolveUserId(event: any): Promise<UserResolution> {
     const data = await verifyApiKey(apiKey);
     if (data.error) {
       recordFailure(event, credentialLimiter);
-      return UNAUTHORIZED;
+      return SIGNED_OUT;
     }
 
     // A read-only key must be read-only everywhere, not just over MCP. Enforce
@@ -400,10 +410,10 @@ export async function resolveUserId(event: any): Promise<UserResolution> {
 
   const session = await getUserSession(event);
 
-  if (!userIdFromApiKey && !session) return UNAUTHORIZED;
+  if (!userIdFromApiKey && !session) return SIGNED_OUT;
 
   const userId = userIdFromApiKey || session?.user?.id;
-  if (!userId) return UNAUTHORIZED;
+  if (!userId) return SIGNED_OUT;
 
   return { ok: true, userId: String(userId), viaApiKey: !!userIdFromApiKey };
 }

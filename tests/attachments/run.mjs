@@ -15,6 +15,11 @@
 // that a card changed by an agent or over the API shows the files it has:
 // such a change used to empty the list of a card that was open.
 //
+// A failed check prints what the browser and the server said while it was
+// being checked — errors in the console, requests that failed or were
+// refused, and the server's own errors — so a failure that comes and goes
+// explains itself the time it comes.
+//
 // Requires a built app (`npm run build`), Playwright's Chromium and WebKit, and
 // the credentials in `.env.local`. Creates and drops a database of its own,
 // and keeps the uploaded files in a temporary folder.
@@ -47,9 +52,23 @@ const child = spawn("node", [path.resolve(".output/server/index.mjs")], {
   cwd: folder,
   env: { ...process.env, ...env, NUXT_MYSQL_DATABASE: DB, NUXT_MYSQL_SSL: "false",
          NUXT_PUBLIC_SIGNUP: "true", PORT: String(PORT), NITRO_PORT: String(PORT),
-         NUXT_BOARDS_URL: BASE, NUXT_LOG_LEVEL: "error", NUXT_LANGUAGE: "en" },
+         NUXT_BOARDS_URL: BASE, NUXT_LOG_LEVEL: "error", NUXT_LANGUAGE: "en",
+         // No mail server: signing up would otherwise wait on the one in
+         // .env.local, which refuses the made-up addresses anyway.
+         NUXT_EMAIL_HOST: "" },
   stdio: ["ignore", "pipe", "pipe"],
 });
+
+// What happened while a check was being made, for when it fails: the server's
+// errors and, from every page (see openPage), the browser's.
+const started = Date.now();
+const trail = [];
+const note = (line) => trail.push(`[${((Date.now() - started) / 1000).toFixed(1)}s] ${line}`);
+for (const stream of [child.stdout, child.stderr]) {
+  stream.on("data", (data) => {
+    for (const line of String(data).split("\n")) if (line.trim()) note(`server: ${line.slice(0, 400)}`);
+  });
+}
 for (let i = 0; i < 160; i++) {
   try { if ((await fetch(SERVER + "/")).ok) break; } catch {}
   await new Promise((r) => setTimeout(r, 250));
@@ -86,6 +105,12 @@ const cutConnections = () => { for (const pipe of pipes) pipe.destroy(); };
 
 let failures = 0;
 let browser;
+// How much of the trail has been seen: a failed check prints what came since.
+let seen = 0;
+const tellTrail = () => {
+  const lines = trail.slice(seen);
+  console.log(lines.length ? lines.map((line) => `        ${line}`).join("\n") : "        (nothing said meanwhile)");
+};
 const stop = async () => {
   await browser?.close().catch(() => {});
   cutConnections();
@@ -108,7 +133,11 @@ const pdf = (name, size) => {
 try {
   const check = (name, ok, detail = "") => {
     console.log(`${ok ? "  ok  " : " FAIL "} ${name}${detail ? " — " + detail : ""}`);
-    if (!ok) failures++;
+    if (!ok) {
+      failures++;
+      tellTrail();
+    }
+    seen = trail.length;
   };
   const until = async (test, ms = 30000) => {
     for (const end = Date.now() + ms; Date.now() < end; ) {
@@ -137,7 +166,17 @@ try {
     browser = await engine.launch();
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await context.addCookies([{ name: "session_token", value: cookie.split("=").slice(1).join("="), domain: "127.0.0.1", path: "/" }]);
-    return context.newPage();
+    const page = await context.newPage();
+    const where = (url) => url.replace(BASE, "");
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") note(`console.${message.type()}: ${message.text().slice(0, 400)}`);
+    });
+    page.on("pageerror", (error) => note(`page error: ${error.message.slice(0, 400)}`));
+    page.on("requestfailed", (request) => note(`${request.method()} ${where(request.url())} failed: ${request.failure()?.errorText}`));
+    page.on("response", (response) => {
+      if (response.status() >= 400) note(`${response.request().method()} ${where(response.url())} answered ${response.status()}`);
+    });
+    return page;
   };
 
   const tools = (page) => {
@@ -370,6 +409,7 @@ try {
   check("one added while the card is closed is there when it is opened", (await list()) === "unseen.pdf,report.pdf,second.pdf", await list());
 } catch (error) {
   console.error(`\n FAIL  the run stopped early — ${error.message.split("\n")[0]}`);
+  tellTrail();
   failures++;
 } finally {
   await stop();

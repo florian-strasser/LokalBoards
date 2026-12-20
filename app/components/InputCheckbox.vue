@@ -4,6 +4,7 @@
             <input
                 type="checkbox"
                 :required="props.required"
+                :disabled="props.disabled"
                 v-model="data"
                 class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray/33 bg-white checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:border-gray/20 disabled:bg-gray/10 disabled:checked:bg-gray/10 forced-colors:appearance-auto"
             />
@@ -41,6 +42,7 @@
 const props = defineProps({
     label: String,
     required: Boolean,
+    disabled: Boolean,
 });
 const data = defineModel();
 </script>

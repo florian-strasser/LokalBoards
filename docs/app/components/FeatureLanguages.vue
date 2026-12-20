@@ -2,7 +2,7 @@
   <div class="ui lang" aria-hidden="true">
     <!-- One button out of the app, relabelling itself. The strings are the real
          `createNewCard` values from the locale files, not translations invented
-         for a screenshot — including the two beyond the Latin alphabet. -->
+         for a screenshot — including the one beyond the Latin alphabet. -->
     <span class="lang__code">{{ current.code }}</span>
 
     <!-- Width is animated rather than left to the content, so the button eases
@@ -30,7 +30,7 @@
       </span>
     </span>
 
-    <p class="lang__count">10 languages</p>
+    <p class="lang__count">{{ languages.length }} languages</p>
   </div>
 </template>
 
@@ -48,6 +48,7 @@ const languages = [
   { code: "UK", label: "Створити картку" },
   { code: "PT", label: "Criar novo cartão" },
   { code: "CS", label: "Vytvořit novou kartu" },
+  { code: "UZ", label: "Yangi karta yaratish" },
 ];
 
 const index = ref(0);

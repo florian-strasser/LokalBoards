@@ -1,5 +1,6 @@
 import {
   emailButton,
+  emailCode,
   emailFallbackLink,
   emailLayout,
   emailLink,
@@ -229,5 +230,48 @@ export function getAccountDeletedEmail({
       name,
       reason,
     }),
+  };
+}
+
+// The code for two-factor sign-in (see twoFactor.ts): for signing in, or for
+// switching it on or off in the settings. The code stands alone on a line of
+// the template as {code} and is set large; it is not in the subject, which a
+// locked phone shows to whoever picks it up.
+export function getTwoFactorEmail({
+  appName,
+  name,
+  code,
+  purpose,
+  language = "en",
+}: {
+  appName: string;
+  name: string;
+  code: string;
+  purpose: "sign-in" | "enable" | "disable";
+  language?: string;
+}): { subject: string; html: string } {
+  const message = {
+    "sign-in": "two_factor_sign_in_message",
+    enable: "two_factor_enable_message",
+    disable: "two_factor_disable_message",
+  }[purpose];
+  const vars: Record<string, string> = { appName, name };
+  const paragraphs = translate(message, language)
+    .split("\n\n")
+    .map((paragraph) => {
+      if (paragraph.trim() === "{code}") return emailCode(code);
+      let html = escapeEmailHtml(paragraph);
+      for (const [key, value] of Object.entries(vars)) {
+        html = html.split(escapeEmailHtml(`{${key}}`)).join(escapeEmailHtml(value));
+      }
+      return emailParagraph(html);
+    });
+  return {
+    subject: getEmailSubject(
+      purpose === "sign-in" ? "two_factor_sign_in_subject" : "two_factor_change_subject",
+      appName,
+      language,
+    ),
+    html: emailLayout(paragraphs.join("")),
   };
 }

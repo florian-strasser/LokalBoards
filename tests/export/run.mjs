@@ -161,7 +161,7 @@ try {
 
   // ------------------------------------------------------- board export ----
   const signedOut = await get(`/api/data/board-export?boardId=${boardId}`);
-  check("nobody signed in gets nothing", signedOut.status === 403 && !signedOut.headers.get("content-type")?.includes("zip"), `status ${signedOut.status}`);
+  check("nobody signed in gets nothing (401)", signedOut.status === 401 && !signedOut.headers.get("content-type")?.includes("zip"), `status ${signedOut.status}`);
   const strangers = await get(`/api/data/board-export?boardId=${boardId}`, stranger);
   check("somebody who cannot see the board gets nothing", strangers.status === 404 && !strangers.headers.get("content-type")?.includes("zip"), `status ${strangers.status}`);
   check("a board that does not exist is a 404", (await get(`/api/data/board-export?boardId=999999`, owner)).status === 404);
@@ -210,7 +210,7 @@ try {
   // ---------------------------------------------------- the whole instance --
   check("an owner who is not an administrator cannot export everything", (await get("/api/data/export", owner)).status === 403);
   const signedOutAll = await get("/api/data/export");
-  check("nor can anybody signed out", signedOutAll.status === 403 && !signedOutAll.headers.get("content-type")?.includes("zip"), `status ${signedOutAll.status}`);
+  check("nor can anybody signed out (401)", signedOutAll.status === 401 && !signedOutAll.headers.get("content-type")?.includes("zip"), `status ${signedOutAll.status}`);
 
   const everything = await get("/api/data/export", boss);
   check("an administrator can", everything.status === 200 && everything.headers.get("content-type") === "application/zip", `status ${everything.status}`);

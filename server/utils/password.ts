@@ -56,6 +56,7 @@ export type NewUser = {
   onboarded?: 0 | 1;
   type?: string;
   emailNotifications?: 0 | 1;
+  twoFactorRequired?: 0 | 1;
 };
 
 /**

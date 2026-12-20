@@ -106,19 +106,33 @@ existing migration, as it may already be applied in the wild.
 
 ## Translations
 
-The interface ships in ten languages. **Improving one you speak natively is a
+The interface ships in eleven languages. **Improving one you speak natively is a
 genuinely useful pull request** — most of the current locales were translated
 carefully but not reviewed by a native speaker, so tone and idiom are where they
 are weakest. Fixing a handful of awkward strings is a perfectly good
-contribution; you do not have to review a whole file.
+contribution; you do not have to review a whole file. A new language is welcome
+too: Uzbek came in that way.
 
 Everything a language needs lives in four places:
 
-1. `i18n/locales/<code>.json` — the ~320 interface strings.
+1. `i18n/locales/<code>.json` — every string, about 520 of them: the
+   interface, the e-mails, and the files the server writes, such as a
+   spreadsheet's column headings.
 2. `nuxt.config.ts` — one line in the `i18n.locales` array.
-3. `server/utils/translations.ts` — a block of 16 e-mail strings.
-4. `server/tasks/notification.ts` — the locale in `textList`, and a date locale
-   (`cs` → `cs-CZ`) in `dateLocales`.
+3. `server/utils/serverText.ts` and `server/tasks/notification.ts` — an import
+   of the locale file and its code in the list beside the others, so the server
+   writes in the language too.
+4. `shared/utils/dateLocales.ts` — the locale dates are written in (`cs` →
+   `cs-CZ`), for the page and the e-mails alike.
+
+If [emojibase](https://emojibase.dev) has emoji names in your language, add it
+to `LANGUAGES` in `app/utils/emojiSearch.ts` as well, and the emoji search finds
+them; without it the search is in English.
+
+Then look at a date in Chrome. Some languages it claims to support and then
+writes without any data for them: Uzbek came out as `M12 18` instead of
+`18-dek`. Say so in the pull request if yours does, and it will be handled the
+way Uzbek was.
 
 Two rules, both worth checking before you open the PR:
 

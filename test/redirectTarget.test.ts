@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { safeRedirect } from "../app/utils/redirectTarget";
+import { requiresSession, safeRedirect, signInFor } from "../app/utils/redirectTarget";
 
 describe("safeRedirect", () => {
   it("keeps a path on this instance", () => {
@@ -56,5 +56,32 @@ describe("safeRedirect", () => {
 
   it("takes the caller's fallback when one is given", () => {
     expect(safeRedirect("https://example.com", "/board/1")).toBe("/board/1");
+  });
+});
+
+describe("requiresSession", () => {
+  it("is true for every page behind sign-in", () => {
+    for (const path of ["/dashboard/", "/board/12", "/settings", "/users", "/edit-user/3", "/oauth/authorize"]) {
+      expect(requiresSession(path)).toBe(true);
+    }
+  });
+
+  it("is false for the way in and for the API", () => {
+    for (const path of ["/", "/sign-up", "/lost-password", "/reset-password/0b6f1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b", "/api/data/board"]) {
+      expect(requiresSession(path)).toBe(false);
+    }
+  });
+
+  it("treats a reset path without a real token as a page behind sign-in, as it always did", () => {
+    expect(requiresSession("/reset-password/nonsense")).toBe(true);
+  });
+});
+
+describe("signInFor", () => {
+  it("carries the whole address, card and all, and safeRedirect lets it back through", () => {
+    const address = signInFor("/board/12?card=345");
+    expect(address).toBe("/?redirect=%2Fboard%2F12%3Fcard%3D345");
+    const back = new URLSearchParams(address.slice(2)).get("redirect");
+    expect(safeRedirect(back)).toBe("/board/12?card=345");
   });
 });

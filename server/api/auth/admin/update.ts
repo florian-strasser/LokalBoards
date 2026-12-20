@@ -7,8 +7,16 @@ import {
 } from "../../../utils/password";
 
 export default authHandler("POST", "admin", async ({ event, db }) => {
-  const { userId, name, email, password, role, type, emailNotifications } =
-    await readBody(event);
+  const {
+    userId,
+    name,
+    email,
+    password,
+    role,
+    type,
+    emailNotifications,
+    twoFactorRequired,
+  } = await readBody(event);
 
   if (type !== undefined && type !== "human" && type !== "artificial") {
     fail(400, "INVALID_TYPE");
@@ -100,6 +108,13 @@ export default authHandler("POST", "admin", async ({ event, db }) => {
     if (emailNotifications !== undefined) {
       updateFields.push("`emailNotifications` = ?");
       updateValues.push(emailNotifications ? 1 : 0);
+    }
+
+    // Whether this account has to sign in with a code by e-mail as well. It
+    // asks from its next sign-in; sessions already open stay open.
+    if (twoFactorRequired !== undefined) {
+      updateFields.push("`twoFactorRequired` = ?");
+      updateValues.push(twoFactorRequired ? 1 : 0);
     }
 
     if (updateFields.length > 0) {

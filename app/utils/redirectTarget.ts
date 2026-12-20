@@ -32,3 +32,37 @@ export function safeRedirect(target: unknown, fallback = "/dashboard/"): string 
 
   return value;
 }
+
+// A password reset link carries its token, a UUID, in the path.
+const RESET_LINK =
+  /^\/reset-password\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+/**
+ * Whether a page is only for somebody signed in. The others are the way in —
+ * the login page, signing up, a lost password and a reset link — and the API,
+ * which answers for itself.
+ */
+export function requiresSession(path: string): boolean {
+  return (
+    path !== "/" &&
+    !path.startsWith("/sign-up") &&
+    !path.startsWith("/lost-password") &&
+    !path.startsWith("/api") &&
+    !RESET_LINK.test(path)
+  );
+}
+
+/**
+ * The login page, carrying the address that was asked for so that signing in
+ * finishes the journey instead of landing on the dashboard. `fullPath` rather
+ * than the path: a link to a card is `/board/12?card=345`, and the card is the
+ * half that matters.
+ *
+ * Encoded by hand rather than handed to the router as a query object: the
+ * router leaves a `?` inside a value alone, so `redirect=/board/12?card=345`
+ * came back apart as `redirect=/board/12` plus a stray `card=345`, and the card
+ * was lost on the way through the login form.
+ */
+export function signInFor(fullPath: string): string {
+  return `/?redirect=${encodeURIComponent(fullPath)}`;
+}

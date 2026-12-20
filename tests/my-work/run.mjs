@@ -151,7 +151,7 @@ try {
   check("Anna sees her card on the board she is on, and not the one on a board she is not",
     hers.length === 1 && hers[0].id === anna, hers.map((x) => x.name).join(" | "));
   const signedOut = await fetch(`${BASE}/api/data/my-work`);
-  check("signed out, there is nothing", signedOut.status === 403, `status ${signedOut.status}`);
+  check("signed out, there is nothing (401, as the API documentation says)", signedOut.status === 401, `status ${signedOut.status}`);
   const count = async (who) => (await (await fetch(`${BASE}/api/data/my-work?count=1`, { headers: { cookie: who.cookie } })).json()).count;
   check("the count is exactly the cards My work lists", (await count(me)) === mine.length && (await count(colleague)) === hers.length, `${await count(me)} / ${mine.length}`);
   check("and nothing for somebody whose assigned cards are all done or archived", (await count(idle)) === 0, String(await count(idle)));

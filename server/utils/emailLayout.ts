@@ -45,6 +45,11 @@ export const emailLink = (url: string, label?: string): string => {
 export const emailLayout = (bodyHtml: string): string =>
   `<div style="font-family:${EMAIL_FONT};font-size:14px;line-height:20px;max-width:600px;">${bodyHtml}</div>`;
 
+// A code to type in, set large and spaced so it reads at a glance and is copied
+// whole. Monospace, so a 1 and a 7 never look alike.
+export const emailCode = (code: string): string =>
+  `<p style="margin:8px 0 24px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;">${escapeEmailHtml(code)}</p>`;
+
 // A paragraph in the shared style. Single newlines stay as line breaks, which
 // is how the credential blocks in the welcome mails are written.
 export const emailParagraph = (html: string): string =>

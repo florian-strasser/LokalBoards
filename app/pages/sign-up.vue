@@ -21,7 +21,17 @@
                     <div
                         class="bg-white dark:bg-slate rounded-lg rounded-tr-none p-5"
                     >
+                        <!-- The account exists by now, so Back is the login
+                             page rather than this form again. -->
+                        <TwoFactorCode
+                            v-if="twoFactor"
+                            :email="email"
+                            callbackURL="/dashboard/"
+                            @done="toDashboard"
+                            @back="toLogin"
+                        />
                         <form
+                            v-else
                             @submit.prevent="handleSignUp"
                             class="relative space-y-4"
                         >
@@ -98,6 +108,9 @@ const name = ref("");
 const email = ref("");
 const password = ref("");
 const privacy = ref(false);
+const twoFactor = ref(false);
+const toDashboard = () => navigateTo("/dashboard/");
+const toLogin = () => navigateTo("/");
 
 type Schema = z.output<typeof schema>;
 
@@ -150,6 +163,12 @@ const handleSignUp = async () => {
                 callbackURL: "/dashboard/",
             },
         });
+        // An instance that asks every account for a code asks a new one too,
+        // before its first session.
+        if (data?.twoFactor) {
+            twoFactor.value = true;
+            return;
+        }
         if (data.callbackURL) {
             navigateTo(data.callbackURL);
         }
@@ -161,6 +180,13 @@ const handleSignUp = async () => {
                 message: $t("error_" + errors[0].code),
             });
             // You can display these errors to the user
+        } else if (e?.data?.error === "two_factor_send_failed") {
+            // The account was made; signing in from the login page will try
+            // to send a code again.
+            await nuxtApp.callHook("app:toast", {
+                message: $t("error_two_factor_send_failed"),
+            });
+            navigateTo("/");
         } else if (e?.data?.error === "DISABLED_SIGNUP") {
             // Now that the server answers 403, `$fetch` throws instead of
             // returning the body, so this is the branch that runs.

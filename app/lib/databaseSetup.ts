@@ -1515,6 +1515,43 @@ const migrations: Migration[] = [
     },
   },
 
+  {
+    // Signing in with a code sent by e-mail as well as the password (see
+    // `server/utils/twoFactor.ts`). An account asks for one when its owner has
+    // switched it on (`twoFactor`), when an administrator requires it of that
+    // account (`twoFactorRequired`), or when the instance requires it of all
+    // (NUXT_REQUIRE_TWO_FACTOR, which is not stored). Both are off on every
+    // account there is when this runs, so nobody's next sign-in changes.
+    //
+    // A code waiting to be typed is a row of `two_factor_codes`: for a sign-in
+    // under way, keyed by the hash of the token in that browser's cookie; for
+    // switching it on or off in the settings, by the account. Only the code's
+    // hash is kept, and a row lives ten minutes.
+    id: "0037_two_factor_sign_in",
+    up: async (db) => {
+      for (const column of ["twoFactor", "twoFactorRequired"]) {
+        if (!(await columnExists(db, "user", column))) {
+          await db.execute(
+            `ALTER TABLE \`user\` ADD COLUMN \`${column}\` tinyint(1) NOT NULL DEFAULT 0`,
+          );
+        }
+      }
+      await db.execute(`CREATE TABLE IF NOT EXISTS \`two_factor_codes\` (
+        \`id\` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+        \`userId\` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
+        \`purpose\` varchar(16) COLLATE utf8mb4_general_ci NOT NULL,
+        \`codeHash\` varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+        \`attempts\` int NOT NULL DEFAULT 0,
+        \`sends\` int NOT NULL DEFAULT 1,
+        \`sentAt\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        \`expiresAt\` datetime NOT NULL,
+        PRIMARY KEY (\`id\`),
+        KEY \`two_factor_codes_user\` (\`userId\`),
+        KEY \`two_factor_codes_expires\` (\`expiresAt\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;`);
+    },
+  },
+
   // To add a further schema change, append a new migration here, e.g.:
   // {
   //   id: "0015_add_x",

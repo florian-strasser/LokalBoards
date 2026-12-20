@@ -11,11 +11,12 @@
 
 // Tables whose structure is exported but whose rows are not. Restoring a
 // sign-in session brings back a login that had ended, on whatever machine it
-// was, and a verification code is only ever good for minutes. Everyone signs in
+// was, and a verification or sign-in code is only ever good for minutes. Everyone signs in
 // again after a restore, which is what a restore should ask for.
 export const ROWS_LEFT_OUT: Record<string, string> = {
   session: "sign-in sessions",
   verification: "one-time verification codes",
+  two_factor_codes: "sign-in codes sent by e-mail",
 };
 
 // Rows are grouped into INSERTs of about this size: small enough for any

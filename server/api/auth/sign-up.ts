@@ -7,6 +7,7 @@ import {
 } from "../../utils/password";
 import { sendEmail } from "../../../app/lib/sendEmail";
 import { getWelcomeSignupEmail } from "../../utils/emails";
+import { instanceRequiresTwoFactor, startSignIn } from "../../utils/twoFactor";
 
 type Invitation = {
   id: number;
@@ -128,6 +129,18 @@ export default authHandler("POST", "anyone", async ({ event, db }) => {
     await sendEmail({ to: email, subject, text: html });
   } catch (mailError) {
     logger.error("Welcome email (signup) failed:", mailError);
+  }
+
+  // On an instance that asks every account for a code, so does the first
+  // sign-in — which also proves the address belongs to whoever typed it. Not
+  // for an invitation: its link went to that address, and following it was
+  // the proof.
+  if (!invite && instanceRequiresTwoFactor()) {
+    const started = await startSignIn(event, db, userId);
+    // The account is there either way; it signs in from the login page once a
+    // code can be sent.
+    if (started !== "sent") fail(503, "two_factor_send_failed");
+    return { data: { success: true, twoFactor: true, callbackURL } };
   }
 
   // Signed in straight away. Without a session they can still sign in by hand.

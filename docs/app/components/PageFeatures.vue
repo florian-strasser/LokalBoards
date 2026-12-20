@@ -49,8 +49,8 @@
 
         <FeatureTile
           class="lg:col-span-2"
-          title="Ten languages"
-          text="English, German, French, Spanish, Italian, Dutch, Polish, Ukrainian, Portuguese and Czech — every string of it, not a partial locale that falls back halfway through."
+          title="Eleven languages"
+          text="English, German, French, Spanish, Italian, Dutch, Polish, Ukrainian, Portuguese, Czech and Uzbek — every string of it, not a partial locale that falls back halfway through."
         >
           <FeatureLanguages />
         </FeatureTile>
@@ -74,7 +74,7 @@
         <FeatureTile
           class="lg:col-span-2"
           title="An API, and a server for agents"
-          text="Everything the interface does, a scoped API key can do too, and the MCP server lets an assistant work the board directly. Agent accounts are marked, so it is clear who did what."
+          text="Everything the interface does, a scoped API key can do too, and the MCP server lets an assistant work the board directly — ChatGPT included, which signs in instead of taking a key. Agent accounts are marked, so it is clear who did what."
         >
           <FeatureApi />
         </FeatureTile>

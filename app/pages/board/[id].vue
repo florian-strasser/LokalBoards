@@ -659,9 +659,14 @@ const unreadCardIds = ref(new Set());
 // suggested.
 const boardLabels = ref([]);
 
+// With the visitor's cookie when the page is drawn on the server: a plain
+// `$fetch` there goes out without it, was refused, and wrote an error to the
+// server's log on every board anybody opened. In the browser it is `$fetch`.
+const requestFetch = useRequestFetch();
+
 const loadLabels = async () => {
     try {
-        const data = await $fetch(
+        const data = await requestFetch(
             `/api/data/labels?boardId=${boardID.value}`,
         );
         boardLabels.value = data?.labels ?? [];

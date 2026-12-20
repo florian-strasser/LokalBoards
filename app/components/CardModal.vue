@@ -558,11 +558,11 @@
 
                 <div class="mb-4">
                     <template v-if="writeAccess && editingDescription">
-                        <CardEditor v-model="content" />
+                        <CardEditor ref="descriptionEditor" v-model="content" />
                         <button
                             type="button"
                             class="mt-2 bg-primary hover:bg-primary-hover px-4 py-2 rounded-lg text-white"
-                            @click="editingDescription = false"
+                            @click="saveDescription"
                         >
                             {{ $t("save") }}
                         </button>
@@ -828,6 +828,43 @@ const fileInput = ref(null); // hidden <input type="file"> for click-to-select
 // button by default; the editor is only shown right away for a freshly created
 // card opened for the first time.
 const editingDescription = ref(!!props.openInEditMode);
+// A description being written is its writer's until they save it. Nothing of
+// it goes to the server, and so to anybody else, before Save — or before the
+// card is closed, which ends the writing too. Clicking beside the editor only
+// takes the focus away. Until then every save of the card sends the
+// description as it was, and a change from elsewhere does not replace the
+// draft: whatever somebody else saved meanwhile is shown once the writer is
+// done, if they changed nothing themselves. If they did, theirs is saved, as
+// the last word always was.
+const descriptionEditor = ref(null);
+let descriptionOnServer = props.card.content;
+let descriptionAtStart = props.card.content;
+watch(editingDescription, (editing) => {
+    if (editing) descriptionAtStart = content.value;
+});
+const descriptionToSend = () =>
+    editingDescription.value ? descriptionOnServer : content.value;
+// The editor writes Markdown back in its own spelling (`*` for `-`, say), so a
+// description only opened and saved can differ from the one it started as by
+// that alone.
+const descriptionChanged = () => {
+    const now = content.value || "";
+    const start = descriptionAtStart || "";
+    return now !== start && now !== htmlToMarkdown(markdownToHtml(start));
+};
+const saveDescription = async () => {
+    descriptionEditor.value?.flush();
+    editingDescription.value = false;
+    if (descriptionChanged()) {
+        await saveCard();
+    } else {
+        content.value = descriptionOnServer;
+    }
+};
+// The card stays mounted through its closing animation, so it can still save.
+watch(boxOpen, (open) => {
+    if (!open && editingDescription.value) saveDescription();
+});
 const attachments = ref([...(props.card.attachments || [])]);
 // The upload view's step — "choose", "sending" or "done" — and the files of
 // the one upload there is at a time: each one's size and how much of it is
@@ -1040,8 +1077,9 @@ const handleDescriptionClick = (event) => {
     }
 };
 
-// Toggle the Nth checklist checkbox and let the content watcher save it. The
-// content is Markdown, so render it to HTML, flip the box, then convert back.
+// Toggle the Nth checklist checkbox and save it: a tick in the description as
+// it is shown is a change made, not a draft. The content is Markdown, so
+// render it to HTML, flip the box, then convert back.
 const toggleChecklistItem = (index) => {
     if (index < 0) return;
     const doc = new DOMParser().parseFromString(
@@ -1059,6 +1097,7 @@ const toggleChecklistItem = (index) => {
         li?.setAttribute("data-checked", "true");
     }
     content.value = htmlToMarkdown(doc.body.innerHTML);
+    saveCard();
 };
 
 const handleCommentCreated = (newComment) => {
@@ -1369,6 +1408,7 @@ const sendCard = async (files = []) => {
     if (cardTitle.value) {
         name.value = cardTitle.value.textContent || name.value;
     }
+    const description = descriptionToSend();
 
     // Optimistically update the board immediately (while this modal is still
     // mounted) so a quick close→reopen shows the change even if the request —
@@ -1376,7 +1416,7 @@ const sendCard = async (files = []) => {
     emits("card-updated", {
         id: props.cardID,
         name: name.value,
-        content: content.value,
+        content: description,
         status: currentStatus.value,
         dueDate: dueDate.value || null,
         repeatEvery: repeatEvery.value || null,
@@ -1393,7 +1433,7 @@ const sendCard = async (files = []) => {
         body: {
             cardID: props.cardID,
             name: name.value,
-            content: content.value,
+            content: description,
             status: currentStatus.value,
             files,
             dueDate: dueDate.value || null,
@@ -1403,6 +1443,7 @@ const sendCard = async (files = []) => {
             labelIds: cardLabels.value.map((label) => label.id),
         },
     });
+    descriptionOnServer = description;
     // The server decides what the card repeats as — it is the one that
     // knows whether the rhythm survived the edit.
     repeatEvery.value = response.card?.repeatEvery || "";
@@ -1508,7 +1549,11 @@ const deleteCard = async () => {
 const handleCardUpdated = (updatedCard, updatedAttachments) => {
     if (updatedCard.id === props.cardID) {
         name.value = updatedCard.name;
-        content.value = updatedCard.content;
+        // A description being written is left as it is (see saveDescription).
+        if (updatedCard.content !== undefined) {
+            descriptionOnServer = updatedCard.content;
+            if (!editingDescription.value) content.value = updatedCard.content;
+        }
         currentStatus.value = updatedCard.status;
         if (updatedCard.dueDate !== undefined)
             dueDate.value = updatedCard.dueDate || "";
@@ -1630,13 +1675,4 @@ onBeforeUnmount(() => {
     stopResync();
     revokeAttachmentBlob();
 });
-
-// Watch for changes in name, content, or currentStatus
-watch(
-    [content],
-    () => {
-        saveCard();
-    },
-    { deep: true },
-);
 </script>

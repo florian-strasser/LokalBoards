@@ -21,6 +21,7 @@ export default authHandler("POST", "admin", async ({ event, db, session }) => {
     type = "human",
     sendEmail: sendMail,
     onboarding = false,
+    twoFactorRequired = false,
   } = await readBody(event);
 
   // "artificial" marks a non-human account (an AI agent). Only admins can
@@ -64,6 +65,9 @@ export default authHandler("POST", "admin", async ({ event, db, session }) => {
         onboarded: onboarding ? 0 : 1,
         type,
         emailNotifications: type === "artificial" ? 0 : 1,
+        // The administrator's choice: this account signs in with a code by
+        // e-mail as well as its password, from its first sign-in on.
+        twoFactorRequired: twoFactorRequired ? 1 : 0,
       },
       password,
     );

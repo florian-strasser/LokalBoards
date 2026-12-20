@@ -118,15 +118,17 @@ describe("requireBoardAccess (integration, real MySQL, API-key auth)", () => {
     expect(res).toMatchObject({ ok: false, status: 400 });
   });
 
-  it("denies an unauthenticated request (no API key, no session)", async () => {
+  // 401, as the API documentation says, and not the 403 of somebody signed in
+  // who may not: a page whose session ran out tells the two apart by it.
+  it("denies an unauthenticated request (no API key, no session) with 401", async () => {
     await insertUser("owner");
     await insertBoard(1, "owner", "private");
 
     const res = await requireBoardAccess(fakeEvent(), 1, "read");
-    expect(res).toMatchObject({ ok: false, status: 403 });
+    expect(res).toMatchObject({ ok: false, status: 401 });
   });
 
-  it("denies a request with an invalid API key", async () => {
+  it("denies a request with an invalid API key with 401", async () => {
     await insertUser("owner");
     await insertBoard(1, "owner", "private");
 
@@ -135,6 +137,6 @@ describe("requireBoardAccess (integration, real MySQL, API-key auth)", () => {
       1,
       "read",
     );
-    expect(res).toMatchObject({ ok: false, status: 403 });
+    expect(res).toMatchObject({ ok: false, status: 401 });
   });
 });

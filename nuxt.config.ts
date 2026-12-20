@@ -85,6 +85,10 @@ export default defineNuxtConfig({
     boardsUrl: process.env.NUXT_BOARDS_URL || "http://localhost:3000",
     // How many days a login session stays valid. Defaults to 1 day.
     sessionMaxAgeDays: process.env.NUXT_SESSION_MAX_AGE_DAYS || "1",
+    // Every account signs in with a code sent by e-mail as well as its
+    // password. Off unless set; an account can still switch it on for itself,
+    // and an administrator require it of one. See server/utils/twoFactor.ts.
+    requireTwoFactor: process.env.NUXT_REQUIRE_TWO_FACTOR || "",
     // Which X-Forwarded-For entries the rate limits believe: "auto" (empty),
     // true, false, or the number of proxies in front. See rateLimit.ts.
     trustProxy: process.env.NUXT_TRUST_PROXY || "",

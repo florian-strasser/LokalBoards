@@ -109,12 +109,16 @@ NUXT_MYSQL_DATABASE=lokalboards
 # verified against a public CA.
 NUXT_MYSQL_SSL=false
 
-# E-mail, for invitations, password resets and the hourly digest
+# E-mail, for invitations, password resets, sign-in codes and the hourly digest
 NUXT_EMAIL_HOST=mail.example.com
 NUXT_EMAIL_PORT=465
 NUXT_EMAIL_SECURE=true
 NUXT_EMAIL_USER=contact@example.com
 NUXT_EMAIL_PASS=...
+
+# Optional: every account signs in with a code by e-mail as well as its
+# password (see "Two-factor sign-in")
+# NUXT_REQUIRE_TWO_FACTOR=true
 
 # Optional: lets an import of a private Trello board bring its files along
 # (see "Bringing boards over" in the boards guide)

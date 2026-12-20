@@ -94,6 +94,23 @@
                     />
                 </div>
 
+                <div class="form-group">
+                    <InputCheckbox
+                        v-model="shownRequired"
+                        :label="$t('twoFactorRequire')"
+                        :disabled="instanceRequires || !canSendCodes"
+                    />
+                    <p class="mt-1 text-xs text-gray">
+                        {{
+                            instanceRequires
+                                ? $t("twoFactorRequireInstance")
+                                : canSendCodes
+                                  ? $t("twoFactorRequireHint")
+                                  : $t("twoFactorRequireUnavailable")
+                        }}
+                    </p>
+                </div>
+
                 <input
                     type="submit"
                     class="button bg-primary hover:bg-primary-hover w-full text-center px-6 py-3 rounded-lg text-white"
@@ -147,6 +164,22 @@ const sendWelcomeEmail = ref(false);
 // the boards), so the first-run tour would be out of place. Tick to enable it.
 const showOnboarding = ref(false);
 
+// Two-factor sign-in from the first sign-in on. Whether the instance requires
+// it of everybody anyway, and whether it can send a code at all, comes with the
+// list of users.
+const twoFactorRequired = ref(false);
+const { data: listed } = await useFetch("/api/auth/admin/list", {
+    pick: ["twoFactor"],
+});
+const instanceRequires = computed(() => !!listed.value?.twoFactor?.instance);
+const canSendCodes = computed(() => listed.value?.twoFactor?.available !== false);
+const shownRequired = computed({
+    get: () => instanceRequires.value || twoFactorRequired.value,
+    set: (value: boolean) => {
+        twoFactorRequired.value = value;
+    },
+});
+
 const createdUser = ref(false);
 const emailRequested = ref(false);
 const emailSent = ref(false);
@@ -164,6 +197,7 @@ const handleNewUser = async () => {
                 type: type.value,
                 sendEmail: sendWelcomeEmail.value,
                 onboarding: showOnboarding.value,
+                twoFactorRequired: twoFactorRequired.value,
             },
         });
 

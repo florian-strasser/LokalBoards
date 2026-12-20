@@ -246,10 +246,12 @@ html.menu-open {
    a link and only discoverable by running a cursor over the text.
 
    Body links only. Nuxt Content wraps each heading in an anchor to itself, so a
-   bare `a` rule would turn the whole outline blue. */
+   bare `a` rule would turn the whole outline blue. The answers on the front
+   page's FAQ link into the documentation the same way. */
 .wysiwyg-wrapper p a,
 .wysiwyg-wrapper li a,
-.wysiwyg-wrapper td a {
+.wysiwyg-wrapper td a,
+.faq-inner-antwort p a {
   color: var(--color-primary);
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -257,7 +259,8 @@ html.menu-open {
 }
 .wysiwyg-wrapper p a:hover,
 .wysiwyg-wrapper li a:hover,
-.wysiwyg-wrapper td a:hover {
+.wysiwyg-wrapper td a:hover,
+.faq-inner-antwort p a:hover {
   color: var(--color-primary-hover);
 }
 /* An inline-code link — `PATCH /api/data/board` pointing at its page — keeps

@@ -332,11 +332,16 @@ const editor = useEditor({
     onCreate: ({ editor: created }) => {
         emojiIndex.build(created.storage.emoji.isSupported);
     },
-    onBlur: () => {
-        model.value = htmlToMarkdown(editor.value.getHTML());
-    },
+    onBlur: () => flush(),
     injectCSS: false,
 });
+// The text is handed to the model when the editor loses focus, not on every
+// keystroke. Whoever needs it before that — a card closed with Escape while the
+// caret is still in it — asks for it with flush().
+const flush = () => {
+    if (editor.value) model.value = htmlToMarkdown(editor.value.getHTML());
+};
+defineExpose({ flush });
 // In a link, the button takes it away — all of it, wherever the caret is in
 // it. Anywhere else it asks for an address and links the selected words, or
 // puts the address in as a link of its own.

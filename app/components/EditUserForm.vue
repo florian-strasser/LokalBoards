@@ -72,6 +72,17 @@
                     </p>
                 </div>
 
+                <div class="form-group">
+                    <InputCheckbox
+                        v-model="shownRequired"
+                        :label="$t('twoFactorRequire')"
+                        :disabled="twoFactorLocked"
+                    />
+                    <p class="mt-1 text-xs text-gray">
+                        {{ twoFactorHint }}
+                    </p>
+                </div>
+
                 <input
                     type="submit"
                     class="button bg-primary hover:bg-primary-hover w-full text-center px-6 py-3 rounded-lg text-white"
@@ -111,6 +122,29 @@ const role = ref(currentUser.value?.role || "user");
 const type = ref(currentUser.value?.type || "human");
 const emailNotifications = ref(currentUser.value?.emailNotifications !== false);
 
+// Two-factor sign-in, required of this account by an administrator. Shown
+// ticked and fixed when the instance requires it of everybody anyway, and fixed
+// unticked when there is no mail server to send a code through.
+const twoFactorRequired = ref(!!currentUser.value?.twoFactorRequired);
+const instanceRequires = computed(() => !!userData.value?.twoFactor?.instance);
+const canSendCodes = computed(() => userData.value?.twoFactor?.available !== false);
+const twoFactorLocked = computed(
+    () => instanceRequires.value || (!canSendCodes.value && !twoFactorRequired.value),
+);
+const shownRequired = computed({
+    get: () => instanceRequires.value || twoFactorRequired.value,
+    set: (value: boolean) => {
+        twoFactorRequired.value = value;
+    },
+});
+const twoFactorHint = computed(() => {
+    if (instanceRequires.value) return $t("twoFactorRequireInstance");
+    if (!canSendCodes.value) return $t("twoFactorRequireUnavailable");
+    return currentUser.value?.twoFactor
+        ? `${$t("twoFactorRequireHint")} ${$t("twoFactorRequireOwn")}`
+        : $t("twoFactorRequireHint");
+});
+
 const savedUser = ref(false);
 
 const handleSaveUser = async () => {
@@ -124,6 +158,7 @@ const handleSaveUser = async () => {
                 role: role.value,
                 type: type.value,
                 emailNotifications: emailNotifications.value,
+                twoFactorRequired: twoFactorRequired.value,
             },
         });
 

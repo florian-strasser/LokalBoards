@@ -26,7 +26,15 @@
                     <div
                         class="bg-white dark:bg-slate rounded-lg rounded-tl-none p-5"
                     >
+                        <TwoFactorCode
+                            v-if="twoFactor"
+                            :email="email"
+                            :callbackURL="twoFactor.destination"
+                            @done="finishSignIn"
+                            @back="startOver"
+                        />
                         <form
+                            v-else
                             @submit.prevent="handleLogin"
                             class="relative space-y-4"
                         >
@@ -53,7 +61,7 @@
                          Below the form rather than above it: an instance can
                          have both, and the people who use the password form are
                          the ones who have no other way in. -->
-                    <div v-if="anySso" class="mt-4">
+                    <div v-if="anySso && !twoFactor" class="mt-4">
                         <div class="mb-4 flex items-center gap-3 text-xs text-gray">
                             <span class="h-px grow bg-gray/20" />
                             {{ $t("or") }}
@@ -145,6 +153,19 @@ const schema = z.object({
 const email = ref("");
 const password = ref("");
 
+// Set once the password was right and the account asks for a code as well:
+// the form gives way to the code, and this is where to go after it.
+const twoFactor = ref<{ destination: string } | null>(null);
+
+const finishSignIn = (callbackURL?: string) =>
+    navigateTo(safeRedirect(callbackURL ?? twoFactor.value?.destination));
+
+// Back to the password, which a new code needs.
+const startOver = () => {
+    twoFactor.value = null;
+    password.value = "";
+};
+
 // Where several providers are configured and each says which e-mail domains it
 // signs in, typing an address offers the right one. The lookup runs against the
 // address as it is typed, debounced, and says nothing about whether an account
@@ -193,6 +214,10 @@ const handleLogin = async () => {
                 callbackURL: destination,
             },
         });
+        if (data?.twoFactor) {
+            twoFactor.value = { destination };
+            return;
+        }
         if (data.callbackURL) {
             // Checked again on the way back: what the server returns is what
             // was sent, and there is no reason to relax about it twice.

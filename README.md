@@ -94,6 +94,12 @@ NUXT_EMAIL_SECURE=true
 NUXT_EMAIL_USER=contact@yourdomain.com
 NUXT_EMAIL_PASS=password1234
 
+# Every account signs in with a code sent by e-mail as well as its password.
+# Off by default; people can still switch it on for themselves, and admins
+# require it of one account. Needs the e-mail settings above. See
+# https://www.lokalboards.com/docs/two-factor-sign-in
+# NUXT_REQUIRE_TWO_FACTOR=true
+
 # Single sign-on (optional) — any OpenID Connect provider: Entra ID, Google
 # Workspace, Okta, Keycloak, Authentik, Auth0. Register
 # <NUXT_BOARDS_URL>/api/auth/sso/callback as the redirect URI with your
