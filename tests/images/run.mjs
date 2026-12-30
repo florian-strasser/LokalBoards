@@ -17,7 +17,7 @@ const env = Object.fromEntries(
 );
 const db = () => mysql.createConnection({
   host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER,
-  password: env.NUXT_MYSQL_PASSWORD, database: env.NUXT_MYSQL_DATABASE,
+  password: env.NUXT_MYSQL_PASSWORD, allowPublicKeyRetrieval: true, database: env.NUXT_MYSQL_DATABASE,
 });
 
 const PORT = Number(process.env.IMAGE_TEST_PORT || 3134);

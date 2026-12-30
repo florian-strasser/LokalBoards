@@ -27,7 +27,7 @@ const env = Object.fromEntries(
 );
 const DB = "lokalboards_dates";
 const PORT = 3100, BASE = `http://127.0.0.1:${PORT}`;
-const creds = { host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD };
+const creds = { host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD, allowPublicKeyRetrieval: true };
 // The languages Safari joins with a word, one that joins with a space, the one
 // Chrome has no dates for, and one that never differed.
 const LANGUAGES = ["en", "fr", "pl", "cs", "uz", "de"];

@@ -19,7 +19,7 @@ const env = Object.fromEntries(
 );
 const db = () => mysql.createConnection({
   host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER,
-  password: env.NUXT_MYSQL_PASSWORD, database: env.NUXT_MYSQL_DATABASE,
+  password: env.NUXT_MYSQL_PASSWORD, allowPublicKeyRetrieval: true, database: env.NUXT_MYSQL_DATABASE,
 });
 const U = "COLLATE utf8mb4_general_ci IN (SELECT id COLLATE utf8mb4_general_ci FROM `user` WHERE email LIKE '%@example.test')";
 const sweep = async () => {

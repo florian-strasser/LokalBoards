@@ -24,7 +24,7 @@ const env = Object.fromEntries(
 const DB = "lokalboards_myworktest";
 const PORT = 3100, BASE = `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.SHOTS;
-const creds = { host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD };
+const creds = { host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD, allowPublicKeyRetrieval: true };
 
 const admin = await mysql.createConnection(creds);
 await admin.query(`DROP DATABASE IF EXISTS \`${DB}\``);

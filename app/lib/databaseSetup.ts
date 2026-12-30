@@ -51,9 +51,16 @@ const db = createPool({
   password: mysqlPassword,
   database: mysqlDatabase,
   timezone: "Z", // mysql2 parses returned DATETIME/TIMESTAMP values as UTC
+  // Without TLS, a MySQL 8 that has just started wants the password encrypted
+  // with its RSA key, and mysql2 fetches that key only when told it may (since
+  // 3.26.0). Left out, no login works until something else has logged in as the
+  // same user: neither the built-in database of the Docker image, which starts
+  // together with the app, nor any other after a restart. The key cannot be
+  // verified, so a database reached over a network others can tamper with needs
+  // NUXT_MYSQL_SSL=true.
   ...(mysqlSsl
     ? { ssl: { rejectUnauthorized: mysqlSslRejectUnauthorized } }
-    : {}),
+    : { allowPublicKeyRetrieval: true }),
 });
 
 // Force every pooled connection to UTC. The pool reads timestamps as UTC

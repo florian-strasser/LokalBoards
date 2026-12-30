@@ -104,7 +104,8 @@ NUXT_MYSQL_HOST=db.internal
 NUXT_MYSQL_USER=lokalboards
 NUXT_MYSQL_PASSWORD=...
 NUXT_MYSQL_DATABASE=lokalboards
-# true if your database requires TLS (common for managed MySQL). Set
+# true if your database requires TLS (common for managed MySQL), or if the
+# way to it leads over a network others can get into. Set
 # NUXT_MYSQL_SSL_REJECT_UNAUTHORIZED=false if its certificate cannot be
 # verified against a public CA.
 NUXT_MYSQL_SSL=false

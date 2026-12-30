@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 const env = Object.fromEntries(fs.readFileSync(".env.local", "utf8").split("\n")
   .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
   .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim().replace(/^["']|["']$/g, "")]));
-const db = () => mysql.createConnection({ host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD, database: env.NUXT_MYSQL_DATABASE });
+const db = () => mysql.createConnection({ host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD, allowPublicKeyRetrieval: true, database: env.NUXT_MYSQL_DATABASE });
 
 const sweep = async () => {
   const c = await db();

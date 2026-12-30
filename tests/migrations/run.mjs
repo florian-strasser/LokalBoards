@@ -22,7 +22,7 @@ const env = Object.fromEntries(
 const DB = "lokalboards_migrationrace";
 const PORTS = [3140, 3141];
 const creds = {
-  host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD,
+  host: env.NUXT_MYSQL_HOST, user: env.NUXT_MYSQL_USER, password: env.NUXT_MYSQL_PASSWORD, allowPublicKeyRetrieval: true,
 };
 
 let failures = 0;
