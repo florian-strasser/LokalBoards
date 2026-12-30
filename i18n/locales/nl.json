@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Dit bord archiveren?",
   "deleteCardBtn": "Kaart archiveren",
   "deleteCardTitle": "Deze kaart archiveren?",
+  "openCard": "Kaart openen",
+  "renameCard": "Kaart hernoemen",
   "deleteGroup": "Groep verwijderen",
   "deleteGroupBtn": "Groep verwijderen",
   "deleteGroupText": "De groep wordt verwijderd en de borden gaan terug naar je niet-gegroepeerde borden — de borden zelf worden niet verwijderd.",

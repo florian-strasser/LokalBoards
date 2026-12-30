@@ -6,85 +6,21 @@
                     {{ $t("deleteCardTitle") }}
                 </h2>
                 <button
-                    @click="deleteCard"
+                    @click="emits('delete-card')"
                     type="button"
                     class="button bg-primary hover:bg-primary-hover w-full text-center px-6 py-3 rounded-lg text-white cursor-pointer"
                 >
                     {{ $t("deleteCardBtn") }}
                 </button>
             </div>
-            <div v-else-if="moveModal" class="w-full space-y-4">
-                <h2 class="text-4xl text-dark dark:text-white text-center mb-4">
-                    {{ $t("moveCard") }}
-                </h2>
-
-                <label class="block">
-                    <span class="text-gray text-sm">{{ $t("moveCardArea") }}</span>
-                    <select v-model="moveAreaId" class="form-control mt-1 w-full">
-                        <option
-                            v-for="area in props.areas"
-                            :key="area.id"
-                            :value="area.id"
-                        >
-                            {{ area.name }}
-                        </option>
-                    </select>
-                </label>
-
-                <!-- Nothing to choose between in an empty area: there is one
-                     place the card can land, so the question is not asked. -->
-                <div v-if="moveTargets.length">
-                    <span class="text-gray text-sm">{{
-                        $t("moveCardPosition")
-                    }}</span>
-                    <div class="mt-1 flex flex-wrap gap-2">
-                        <button
-                            v-for="option in movePlacements"
-                            :key="option"
-                            type="button"
-                            @click="movePlacement = option"
-                            class="cursor-pointer rounded-lg px-4 py-2 text-sm transition-colors"
-                            :class="
-                                movePlacement === option
-                                    ? 'bg-primary text-white'
-                                    : 'bg-primary/10 text-primary hover:bg-primary/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20'
-                            "
-                        >
-                            {{ $t(placementLabels[option]) }}
-                        </button>
-                    </div>
-                    <select
-                        v-if="movePlacement === 'after'"
-                        v-model="moveAfterId"
-                        class="form-control mt-2 w-full"
-                    >
-                        <option
-                            v-for="target in moveTargets"
-                            :key="target.id"
-                            :value="target.id"
-                        >
-                            {{ target.name }}
-                        </option>
-                    </select>
-                </div>
-
-                <div class="flex gap-2 pt-2">
-                    <button
-                        type="button"
-                        @click="moveModal = false"
-                        class="button grow cursor-pointer rounded-lg bg-primary/10 px-6 py-3 text-center text-primary hover:bg-primary/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-                    >
-                        {{ $t("cancel") }}
-                    </button>
-                    <button
-                        type="button"
-                        @click="submitMove"
-                        class="button grow cursor-pointer rounded-lg bg-primary px-6 py-3 text-center text-white hover:bg-primary-hover"
-                    >
-                        {{ $t("moveCard") }}
-                    </button>
-                </div>
-            </div>
+            <MoveCardForm
+                v-else-if="moveModal"
+                :card="props.card"
+                :areas="props.areas"
+                :cardsByArea="props.cardsByArea"
+                @cancel="moveModal = false"
+                @moved="onMoved"
+            />
             <div v-else-if="addAttachments" class="w-full">
                 <!-- Three steps: choosing files; one ring for all of them while
                      they go, with nothing more to add until they are there; and
@@ -233,7 +169,7 @@
                         >
                             <button
                                 type="button"
-                                @click="openMove"
+                                @click="moveModal = true"
                                 :class="menuItemClass"
                             >
                                 <MoveRight class="size-4 shrink-0" />
@@ -241,7 +177,7 @@
                             </button>
                             <button
                                 type="button"
-                                @click="duplicateCard"
+                                @click="emits('duplicate-card')"
                                 :class="menuItemClass"
                             >
                                 <CopyPlus class="size-4 shrink-0" />
@@ -721,8 +657,10 @@ const props = defineProps({
 const nuxtApp = useNuxtApp();
 const emits = defineEmits([
     "card-updated",
-    "card-deleted",
-    "card-duplicated",
+    // Asked for in here and done by the board, which offers both from the menu
+    // a right click on a card opens as well.
+    "delete-card",
+    "duplicate-card",
     "card-moved",
     "comment-count-updated",
     // The board's label set changed from inside the card, so whoever owns that
@@ -762,63 +700,8 @@ const deleteModal = ref(false);
 // Dragging is fine with a mouse and awkward on a phone, and awkward for
 // everybody when the destination is far down a long column.
 const moveModal = ref(false);
-const moveAreaId = ref<number | null>(null);
-const movePlacement = ref<"top" | "bottom" | "after">("bottom");
-const moveAfterId = ref<number | null>(null);
-const placementLabels = {
-    top: "moveCardTop",
-    bottom: "moveCardBottom",
-    after: "moveCardAfter",
-};
-
-const openMove = () => {
-    moveAreaId.value = Number(props.card?.area) || null;
-    movePlacement.value = "bottom";
-    moveAfterId.value = null;
-    moveModal.value = true;
-};
-
-// What is already in the destination, without the card being moved — the list
-// the chosen position is an index into, whichever area it ends up in.
-const moveTargets = computed(() => {
-    const list = props.cardsByArea?.[moveAreaId.value as any] ?? [];
-    return list.filter((card: any) => Number(card.id) !== Number(props.cardID));
-});
-
-const movePlacements = ["top", "bottom", "after"] as const;
-
-// "After" needs something to be after: the first card in the destination unless
-// one has already been chosen, so the select is never sitting on nothing.
-watch(movePlacement, (placement) => {
-    if (placement === "after" && moveAfterId.value === null) {
-        moveAfterId.value = moveTargets.value[0]?.id ?? null;
-    }
-});
-
-// Picking another area invalidates a card chosen from the previous one, and an
-// empty destination has no position to choose.
-watch(moveAreaId, () => {
-    moveAfterId.value = moveTargets.value[0]?.id ?? null;
-    if (!moveTargets.value.length) movePlacement.value = "bottom";
-});
-
-const submitMove = () => {
-    const targets = moveTargets.value;
-    let newIndex = targets.length;
-    if (movePlacement.value === "top") {
-        newIndex = 0;
-    } else if (movePlacement.value === "after") {
-        const at = targets.findIndex(
-            (card: any) => Number(card.id) === Number(moveAfterId.value),
-        );
-        newIndex = at < 0 ? targets.length : at + 1;
-    }
-    emits("card-moved", {
-        cardId: Number(props.cardID),
-        fromAreaId: Number(props.card?.area),
-        toAreaId: Number(moveAreaId.value),
-        newIndex,
-    });
+const onMoved = (move) => {
+    emits("card-moved", move);
     moveModal.value = false;
 };
 const addAttachments = ref(false);
@@ -1472,77 +1355,6 @@ const sendCard = async (files = []) => {
     });
     activityVersion.value += 1;
     return response.card;
-};
-
-// A second card with the same title, description, checklist, due date,
-// reminders, assignee and attachments — and none of the comments, which are a
-// conversation about one card rather than part of what the card is.
-//
-// The dialog closes on success: the copy is a different card, and leaving this
-// one open over a board that now has two would say nothing about which is
-// which. The board puts the new one directly under the original.
-const duplicating = ref(false);
-
-const duplicateCard = async () => {
-    if (duplicating.value) return;
-    duplicating.value = true;
-    try {
-        const data = await $fetch("/api/data/card-duplicate", {
-            method: "POST",
-            body: { cardID: props.cardID },
-        });
-
-        if (data.error) {
-            await nuxtApp.callHook("app:toast", { message: data.error });
-            return;
-        }
-
-        emits("card-duplicated", { card: data.card, after: props.card });
-        socket.emit("cardCreated", {
-            boardId: props.boardID,
-            card: data.card,
-            after: props.card?.id,
-        });
-        await nuxtApp.callHook("app:toast", {
-            message: $t("cardDuplicated"),
-        });
-        boxOpen.value = false;
-        setBodyScrollLock(false);
-    } catch (err) {
-        console.error("Failed to duplicate card:", err);
-        await nuxtApp.callHook("app:toast", {
-            message: $t("cardDuplicateFailed"),
-        });
-    } finally {
-        duplicating.value = false;
-    }
-};
-
-const deleteCard = async () => {
-    try {
-        const response = await $fetch(`/api/data/card`, {
-            method: "DELETE",
-            body: {
-                cardID: props.cardID,
-                name: name.value,
-                content: content.value,
-                status: currentStatus.value,
-            },
-        });
-
-        await nuxtApp.callHook("app:toast", {
-            message: $t("cardDeleted"),
-        });
-        boxOpen.value = false;
-        setBodyScrollLock(false);
-        emits("card-deleted", props.card);
-        socket.emit("cardDeleted", {
-            boardId: props.boardID,
-            card: props.card,
-        });
-    } catch (err) {
-        console.error("Failed to deleted card:", err);
-    }
 };
 
 // Handle card updates from other users

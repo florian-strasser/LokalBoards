@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Arquivar este quadro?",
   "deleteCardBtn": "Arquivar cartão",
   "deleteCardTitle": "Arquivar este cartão?",
+  "openCard": "Abrir cartão",
+  "renameCard": "Renomear cartão",
   "deleteGroup": "Excluir grupo",
   "deleteGroupBtn": "Excluir grupo",
   "deleteGroupText": "O grupo é removido e seus quadros voltam para os quadros sem grupo — os quadros em si não são excluídos.",

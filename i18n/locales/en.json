@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Archive this board?",
   "deleteCardBtn": "Archive card",
   "deleteCardTitle": "Archive this card?",
+  "openCard": "Open card",
+  "renameCard": "Rename card",
   "deleteGroup": "Delete group",
   "deleteGroupBtn": "Delete group",
   "deleteGroupText": "The group is removed and its boards move back to your ungrouped boards — the boards themselves are not deleted.",

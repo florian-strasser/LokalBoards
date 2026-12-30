@@ -3,7 +3,8 @@ import { Server as Engine } from "engine.io";
 import { Server } from "socket.io";
 import { defineEventHandler } from "h3";
 import { WebSocketServer } from "ws";
-import { setServerSocket } from "../utils/socket";
+import { onRecheckLiveAccess, setServerSocket } from "../utils/socket";
+import { createLiveAccess } from "../utils/liveAccess";
 import { setupDatabase } from "../../app/lib/databaseSetup";
 import { authorizeBoard, resolveSessionToken } from "../utils/auth";
 
@@ -53,17 +54,14 @@ export default defineNitroPlugin((nitroApp: NitroApp) => {
   // "resolved, nobody". Its access check then failed and the card was never
   // joined — so a card opened straight after the page loaded received no live
   // comments or presence until it was closed and opened again.
+  //
+  // It is remembered until the connection is looked at again (`checkConnections`),
+  // not for good: a session can end while its page is open.
   const sessionUser = (socket: any): Promise<any> => {
     socket.data.userPromise ??= (async () => {
       try {
-        const cookie = socket.handshake.headers?.cookie || "";
-        const token = cookie
-          .split(";")
-          .map((c: string) => c.trim())
-          .find((c: string) => c.startsWith("session_token="))
-          ?.slice("session_token=".length);
-        if (!token) return null;
-        const result = await resolveSessionToken(decodeURIComponent(token));
+        if (!socket.data.token) return null;
+        const result = await resolveSessionToken(socket.data.token);
         return result.status === "ok" ? result.user : null;
       } catch (err) {
         logger.error("Socket session resolution failed:", err);
@@ -71,6 +69,20 @@ export default defineNitroPlugin((nitroApp: NitroApp) => {
       }
     })();
     return socket.data.userPromise;
+  };
+
+  // The session token a connection was opened with.
+  const tokenOf = (socket: any): string | null => {
+    const token = (socket.handshake.headers?.cookie || "")
+      .split(";")
+      .map((c: string) => c.trim())
+      .find((c: string) => c.startsWith("session_token="))
+      ?.slice("session_token=".length);
+    try {
+      return token ? decodeURIComponent(token) : null;
+    } catch {
+      return null;
+    }
   };
 
   // Board access for a socket, memoised briefly: these checks sit in front of
@@ -192,8 +204,77 @@ export default defineNitroPlugin((nitroApp: NitroApp) => {
     return entries;
   };
 
+  // Joining is checked, and what is allowed can change afterwards. So every
+  // connection is looked at again each half minute, and at once when access was
+  // taken away here (`recheckLiveAccess`).
+  //
+  // One that hears something it may not any more is hung up, not just taken
+  // out of the room. The page then does what it does after any lost
+  // connection: it connects again, asks to join, is refused, and reads what it
+  // shows from the API, which is how it finds out that the board is gone or
+  // that nobody is signed in. Nothing sent after the hanging up reaches it.
+  const CHECK_EVERY_MS = 30_000;
+  const checkConnections = async () => {
+    const access = createLiveAccess(db);
+    for (const socket of io.sockets.sockets.values()) {
+      const user = await access.userOf(socket.data.token);
+      if (await access.mayStay(user, socket.rooms)) {
+        socket.data.userPromise = Promise.resolve(user);
+        socket.data.access?.clear();
+      } else {
+        logger.debug(`Socket ${socket.id} lost access and is disconnected`);
+        socket.conn.close();
+      }
+    }
+  };
+
+  // One round at a time. Something that changes during one may concern a
+  // connection it has already passed, so another follows.
+  let checking = false;
+  let checkAgain = false;
+  const recheck = async () => {
+    checkAgain = true;
+    if (checking) return;
+    checking = true;
+    try {
+      while (checkAgain) {
+        checkAgain = false;
+        await checkConnections();
+      }
+    } catch (err) {
+      // The database not answering says nothing about anybody's access. The
+      // next round asks again.
+      logger.error("Could not check the live connections:", err);
+    } finally {
+      checking = false;
+    }
+  };
+  onRecheckLiveAccess(recheck);
+  const timer = setInterval(recheck, CHECK_EVERY_MS);
+  timer.unref();
+  nitroApp.hooks.hook("close", () => clearInterval(timer));
+
+  // A connection that dropped comes back to its rooms with everything said in
+  // them meanwhile, without joining again. Not when it has lost one of them
+  // since: then it starts afresh, like any new connection.
+  const Recovering: any = io.adapter();
+  io.adapter(
+    class extends Recovering {
+      async restoreSession(pid: string, offset: string) {
+        const session = await super.restoreSession(pid, offset);
+        if (!session) return null;
+        const access = createLiveAccess(db);
+        const user = await access.userOf(session.data.token);
+        if (session.data.token && !user) return null;
+        return (await access.mayStay(user, session.rooms)) ? session : null;
+      }
+    } as any,
+  );
+
   io.on("connection", (socket) => {
     logger.debug("A user connected:", socket.id);
+    // A connection that was given back keeps the one it had.
+    socket.data.token ??= tokenOf(socket);
 
     // The caller's own dashboard room. Unlike a board room this is not gated on
     // a board — it is the user's own — so the session decides the name and a

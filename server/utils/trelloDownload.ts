@@ -1,4 +1,5 @@
 import type { ImportFile } from "./boardImport";
+import { safeFetch, SafeFetchError } from "./safeFetch";
 
 // Fetching a file a Trello board links to, for both ways a Trello board comes
 // in: its public link, and the JSON file Trello exports.
@@ -15,9 +16,12 @@ import type { ImportFile } from "./boardImport";
 // Without a token the card keeps a link to each file instead.
 //
 // A file somebody uploads can say anything, so only that one kind of address
-// is ever requested: https, trello.com itself, an attachment download. Where
-// Trello redirects it from there is Trello's business. Anything else in the
-// file stays a link and is never fetched.
+// is ever requested: https, trello.com itself, an attachment download. Anything
+// else in the file stays a link and is never fetched. Trello's redirect from
+// there is followed through `safeFetch`, like a webhook delivery: every hop
+// over https, to public addresses only, so a redirect can never point the
+// request at the instance's own network or a cloud metadata service, whatever
+// the address in the file and wherever Trello sends it.
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -108,34 +112,30 @@ export async function downloadTrelloAttachment(
       "user-agent": "LokalBoards board importer",
     };
     if (auth) headers.authorization = trelloAuthHeader(auth);
-    let res: Response | null = null;
+    let res: Awaited<ReturnType<typeof safeFetch>> | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       // Redirected to files.trello.com, the request goes without the header:
-      // fetch leaves it behind on another host, and the signed address there
-      // does not need it.
-      res = await fetch(file.url!, {
-        redirect: "follow",
+      // it stays with trello.com, and the signed address there does not need it.
+      res = await safeFetch(file.url!, {
         headers,
-        signal: AbortSignal.timeout(30000),
+        redirects: 5,
+        timeoutMs: 30000,
+        maxBytes: MAX_BYTES,
+        onTooLarge: "error",
       });
       if (res.status !== 429) break;
-      const after = Number(res.headers.get("retry-after") || 0);
+      const after = Number(res.headers["retry-after"] || 0);
       await wait(Math.min(after > 0 ? after * 1000 : 2000 * (attempt + 1), 15000));
     }
-    if (!res || !res.ok) return null;
-    const declared = Number(res.headers.get("content-length") || 0);
-    if (declared && declared > MAX_BYTES) return null;
-    const body = await res.arrayBuffer();
-    if (body.byteLength === 0 || body.byteLength > MAX_BYTES) return null;
+    if (!res || !res.ok || res.body.byteLength === 0) return null;
+    const contentType = res.headers["content-type"];
     return {
-      buffer: Buffer.from(body),
-      type: guessMimeType(
-        file.name,
-        file.type,
-        res.headers.get("content-type") || "",
-      ),
+      buffer: res.body,
+      type: guessMimeType(file.name, file.type, typeof contentType === "string" ? contentType : ""),
     };
   } catch (error: any) {
+    // Larger than an attachment may be: left as a link, as it always was.
+    if (error instanceof SafeFetchError && error.code === "TOO_LARGE") return null;
     // The message only: a request's details would include the token.
     logger.error("Trello attachment download failed:", error?.message);
     return null;

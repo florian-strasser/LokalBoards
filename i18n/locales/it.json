@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Archiviare questa bacheca?",
   "deleteCardBtn": "Archivia scheda",
   "deleteCardTitle": "Archiviare questa scheda?",
+  "openCard": "Apri scheda",
+  "renameCard": "Rinomina scheda",
   "deleteGroup": "Elimina gruppo",
   "deleteGroupBtn": "Elimina gruppo",
   "deleteGroupText": "Il gruppo viene rimosso e le sue bacheche tornano tra quelle non raggruppate — le bacheche non vengono eliminate.",

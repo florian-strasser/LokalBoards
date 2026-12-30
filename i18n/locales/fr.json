@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Archiver ce tableau ?",
   "deleteCardBtn": "Archiver la carte",
   "deleteCardTitle": "Archiver cette carte ?",
+  "openCard": "Ouvrir la carte",
+  "renameCard": "Renommer la carte",
   "deleteGroup": "Supprimer le groupe",
   "deleteGroupBtn": "Supprimer le groupe",
   "deleteGroupText": "Le groupe est supprimé et ses tableaux retournent parmi les tableaux non groupés — les tableaux eux-mêmes ne sont pas supprimés.",

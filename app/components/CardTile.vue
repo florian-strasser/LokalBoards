@@ -1,11 +1,23 @@
 <template>
+    <!-- In here and not beside the tile in the board's list: SortableJS moves
+         the list's elements itself, so a card has to be one element there and
+         nothing else. A `v-if` in the list wraps each card in a fragment, and a
+         card that had been dragged was then left behind when it went. -->
+    <RenameCardForm
+        v-if="props.renaming"
+        :name="props.card.name"
+        :save="(name) => props.rename(props.card.id, name)"
+        @done="emit('renamed')"
+    />
     <button
+        v-else
         :key="props.card.id"
         :data-card-id="props.card.id"
         type="button"
         class="bg-dark/10 dark:bg-white/10 text-dark dark:text-white text-left p-2 rounded-md w-full"
         :class="{ 'ring-2 ring-primary': props.hasUnread }"
         @click="openModal(props.card.id)"
+        @contextmenu="emit('contextmenu', $event)"
     >
         <div class="flex gap-x-2">
             <div
@@ -140,7 +152,13 @@ const props = defineProps({
     hasUnread: { type: Boolean, default: false },
     // Users currently viewing this card (already excludes the current user).
     viewers: { type: Array, default: () => [] },
+    // Whether its name is being typed over, and what saves the new one.
+    renaming: { type: Boolean, default: false },
+    rename: { type: Function, default: async () => {} },
 });
+// `contextmenu` is named here so that it is the tile's alone: in the field a
+// name is typed into, a right click is the browser's, for pasting.
+const emit = defineEmits(["contextmenu", "renamed"]);
 
 // Recomputed whenever the card's content changes, which is what makes the
 // counter live: a tick here, in the read view, or a change arriving from

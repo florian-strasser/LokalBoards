@@ -1268,6 +1268,17 @@ button.label-pill:focus-visible,
     width: max-content;
     max-width: 15rem;
 }
+/* A card whose name is being typed over: the size of an area, which is where a
+   new card's name is typed, and above whatever is beside it. */
+.mindmap-renaming {
+    z-index: 1;
+    width: 17rem;
+    max-width: none;
+    border-radius: 0.75rem;
+    background-color: var(--color-white);
+    padding: 0.75rem;
+    box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.4);
+}
 .mindmap-card-title {
     display: block;
     width: 100%;
@@ -1319,6 +1330,7 @@ button.label-pill:focus-visible,
 
 @media (prefers-color-scheme: dark) {
     .mindmap-area,
+    .mindmap-renaming,
     .mindmap-card-title,
     .mindmap-tool {
         background-color: var(--color-slate);

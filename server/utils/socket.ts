@@ -13,6 +13,24 @@ export function getServerSocket(): Server {
   return serverSocket;
 }
 
+// Set by the socket server: looks at every live connection again and ends those
+// that hear something they may not any more.
+let recheck: (() => void) | undefined;
+
+export function onRecheckLiveAccess(check: () => void) {
+  recheck = check;
+}
+
+/**
+ * Called after anything that takes access away: somebody taken off a board, a
+ * board made private, a session or an account ended. What is not reported here
+ * is found within half a minute all the same, so this is only about doing it
+ * at once. Returns immediately, and does nothing without a socket server.
+ */
+export function recheckLiveAccess() {
+  recheck?.();
+}
+
 // Tell everyone who has a board — or one card on it — open. Quiet when the
 // socket server is not running, as in the integration tests.
 //

@@ -13,6 +13,7 @@ import { fetchClientMetadata } from "../server/utils/oauth";
 let server: Server;
 let port = 0;
 const hits: { url: string; host?: string; method?: string; body: string }[] = [];
+const authorizations: (string | undefined)[] = [];
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -20,6 +21,19 @@ beforeAll(async () => {
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
       hits.push({ url: req.url ?? "", host: req.headers.host, method: req.method, body });
+      authorizations.push(req.headers.authorization);
+      if (req.url === "/elsewhere") {
+        res.writeHead(302, { location: `http://files.test:${port}/landed` });
+        return res.end();
+      }
+      if (req.url === "/same-origin") {
+        res.writeHead(301, { location: "/landed" });
+        return res.end();
+      }
+      if (req.url === "/loop") {
+        res.writeHead(307, { location: "/loop" });
+        return res.end();
+      }
       if (req.url === "/redirect") {
         res.writeHead(302, { location: "http://169.254.169.254/latest/meta-data/" });
         return res.end();
@@ -56,6 +70,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   hits.length = 0;
+  authorizations.length = 0;
 });
 
 /** A lookup from a table; `calls` records what the connection asked for. */
@@ -143,6 +158,57 @@ describe("safeFetch", () => {
     expect(res.status).toBe(302);
     expect(res.ok).toBe(false);
     expect(hits.map((h) => h.url)).toEqual(["/redirect"]);
+  });
+
+  it("follows redirects when asked, checking every hop like the first", async () => {
+    // The Trello attachment case: a redirect to a signed copy somewhere else.
+    const { lookup, calls } = tableLookup({ "trello.test": ["127.0.0.1"], "files.test": ["127.0.0.1"] });
+    const res = await safeFetch(`http://trello.test:${port}/elsewhere`, {
+      headers: { authorization: "OAuth secret" },
+      redirects: 5,
+      policy: { allowPrivate: true },
+      lookup,
+    });
+    expect(res).toMatchObject({ status: 200, ok: true });
+    expect(hits.map((h) => `${h.host}${h.url}`)).toEqual([`trello.test:${port}/elsewhere`, `files.test:${port}/landed`]);
+    // Resolved again, by the guarded lookup, for the second host.
+    expect(calls).toEqual(["trello.test", "files.test"]);
+    // The header stays with the origin it was meant for.
+    expect(authorizations).toEqual(["OAuth secret", undefined]);
+  });
+
+  it("keeps the header on a redirect within the same origin", async () => {
+    const res = await safeFetch(`http://127.0.0.1:${port}/same-origin`, {
+      headers: { authorization: "OAuth secret" },
+      redirects: 1,
+      policy: { allowPrivate: true },
+    });
+    expect(res.status).toBe(200);
+    expect(hits.map((h) => h.url)).toEqual(["/same-origin", "/landed"]);
+    expect(authorizations).toEqual(["OAuth secret", "OAuth secret"]);
+  });
+
+  it("refuses a redirect to a blocked address, even while following", async () => {
+    const error = await refusal(
+      safeFetch(`http://127.0.0.1:${port}/redirect`, { policy: { allowPrivate: true }, redirects: 5 }),
+    );
+    expect(error).toMatchObject({ code: "BLOCKED" });
+    expect(hits.map((h) => h.url)).toEqual(["/redirect"]);
+  });
+
+  it("stops after the redirects it was allowed, and never follows a POST", async () => {
+    const looped = await safeFetch(`http://127.0.0.1:${port}/loop`, { policy: { allowPrivate: true }, redirects: 2 });
+    expect(looped.status).toBe(307);
+    expect(hits.map((h) => h.url)).toEqual(["/loop", "/loop", "/loop"]);
+    hits.length = 0;
+    const posted = await safeFetch(`http://127.0.0.1:${port}/same-origin`, {
+      method: "POST",
+      body: "{}",
+      policy: { allowPrivate: true },
+      redirects: 5,
+    });
+    expect(posted.status).toBe(301);
+    expect(hits.map((h) => h.url)).toEqual(["/same-origin"]);
   });
 
   it("caps the body: truncates by default, or refuses", async () => {

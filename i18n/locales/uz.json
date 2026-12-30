@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Bu doska arxivlansinmi?",
   "deleteCardBtn": "Kartani arxivlash",
   "deleteCardTitle": "Bu karta arxivlansinmi?",
+  "openCard": "Kartani ochish",
+  "renameCard": "Karta nomini oʻzgartirish",
   "deleteGroup": "Guruhni oʻchirish",
   "deleteGroupBtn": "Guruhni oʻchirish",
   "deleteGroupText": "Guruh olib tashlanadi va uning doskalari guruhlanmagan doskalaringizga qaytadi — doskalarning oʻzi oʻchirilmaydi.",

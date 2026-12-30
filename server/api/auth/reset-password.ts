@@ -65,6 +65,7 @@ export default authHandler("POST", "anyone", async ({ event, db }) => {
 
   // Every session ends, so the new password is needed to get back in.
   await db.execute("DELETE FROM `session` WHERE `userId` = ?", [user.id]);
+  recheckLiveAccess();
 
   return {
     success: true,

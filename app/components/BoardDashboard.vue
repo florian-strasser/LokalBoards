@@ -24,6 +24,7 @@
                 @duplicate="askDuplicateBoard"
                 @delete="askDeleteBoard"
                 @leave="askLeaveBoard"
+                @context-menu="openContextMenu"
             />
             <!-- The same rule the groups follow: only while there is nothing
                  here. With boards in it the tile is one more cell, and a full
@@ -109,6 +110,7 @@
                         @duplicate="askDuplicateBoard"
                         @delete="askDeleteBoard"
                         @leave="askLeaveBoard"
+                        @context-menu="openContextMenu"
                     />
                     <!-- Only while the group is empty. A group that has to be
                          filled by dragging alone is a poor way to find out that
@@ -159,6 +161,7 @@
              per tile: a tile is a summary, and forty of them should not each be
              carrying a settings form. `activeBoard` says which board they are
              about. -->
+        <ContextMenu ref="contextMenu" />
         <ModalWindow v-if="activeBoard" v-model="settingsModal">
             <BoardSettingsForm
                 :board="activeBoard"
@@ -224,6 +227,7 @@
 </template>
 <script setup lang="ts">
 import Sortable from "sortablejs";
+import type { ContextMenuEntry } from "./ContextMenu.vue";
 import {
     Plus,
     GripVertical,
@@ -585,6 +589,12 @@ const onDuplicated = (board: any) => navigateTo(`/board/${board.id}`);
 const askDeleteBoard = (id: number) => openForBoard(id, deleteBoardModal);
 
 const askLeaveBoard = (id: number) => openForBoard(id, leaveBoardModal);
+
+// The menu a right click on a tile opens: the one behind its ⋮, where the
+// pointer is.
+const contextMenu = ref<any>(null);
+const openContextMenu = (event: MouseEvent, entries: ContextMenuEntry[]) =>
+    contextMenu.value?.open(event, entries);
 
 // A board's own row, updated in place. The tile re-renders from it, so a rename
 // or a new colour shows without a round trip.

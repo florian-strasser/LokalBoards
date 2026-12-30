@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Archivovat tuto nástěnku?",
   "deleteCardBtn": "Archivovat kartu",
   "deleteCardTitle": "Archivovat tuto kartu?",
+  "openCard": "Otevřít kartu",
+  "renameCard": "Přejmenovat kartu",
   "deleteGroup": "Smazat skupinu",
   "deleteGroupBtn": "Smazat skupinu",
   "deleteGroupText": "Skupina se odstraní a její nástěnky se vrátí mezi nezařazené — samotné nástěnky se nemažou.",

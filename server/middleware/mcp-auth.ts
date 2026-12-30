@@ -7,6 +7,7 @@ import {
 } from "../utils/oauth";
 import { getApiKeyUser } from "../utils/auth";
 import { blockIfRateLimited, credentialLimiter, recordFailure } from "../utils/rateLimit";
+import { mcpEnabled, servesMcpOnly } from "../utils/mcpSwitch";
 
 // `/mcp` as an OAuth resource server.
 //
@@ -28,6 +29,17 @@ const isMcpRequest = (path: string) =>
 
 export default defineEventHandler(async (event) => {
   const path = event.path || "";
+
+  // NUXT_MCP=false: as if there were no MCP server (see `mcpSwitch.ts`).
+  if (!mcpEnabled()) {
+    if (!servesMcpOnly(path)) return;
+    setResponseStatus(event, 404);
+    return {
+      error: "not_found",
+      error_description: "The MCP server is turned off on this instance.",
+    };
+  }
+
   if (!isMcpRequest(path)) return;
 
   const bearer = event.headers.get("authorization")?.replace(/^Bearer /i, "");

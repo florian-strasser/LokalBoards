@@ -23,6 +23,7 @@ export default authHandler("POST", "user", async ({ event, db, session }) => {
   // rather than the cookie, and deleting whatever the cookie named would then
   // leave the impersonation alive and end some other session instead.
   await db.execute("DELETE FROM `session` WHERE `id` = ?", [session.session.id]);
+  recheckLiveAccess();
 
   // Mint a fresh session for the admin (not an impersonation), replacing the
   // cookie.

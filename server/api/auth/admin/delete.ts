@@ -91,6 +91,7 @@ export default authHandler("POST", "admin", async ({ event, db, session }) => {
   } finally {
     conn.release();
   }
+  recheckLiveAccess();
 
   // Notify the deleted user by email with the reason. Best-effort: the
   // account is already gone, so a mail failure just gets logged.

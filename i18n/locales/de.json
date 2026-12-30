@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Möchtest du dieses Board archivieren?",
   "deleteCardBtn": "Karte archivieren",
   "deleteCardTitle": "Möchtest du diese Karte archivieren?",
+  "openCard": "Karte öffnen",
+  "renameCard": "Karte umbenennen",
   "deleteGroup": "Gruppe löschen",
   "deleteGroupBtn": "Gruppe löschen",
   "deleteGroupText": "Die Gruppe wird entfernt und ihre Boards wandern zurück zu den nicht gruppierten Boards — die Boards selbst werden nicht gelöscht.",

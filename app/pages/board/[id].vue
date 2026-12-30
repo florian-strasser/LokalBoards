@@ -232,6 +232,9 @@
                 @area-new="createAreaOnMap"
                 @area-renamed="updateAreaName"
                 @area-deleted="openDeleteAreaModal"
+                @card-menu="openCardMenu"
+                v-model:renamingCardId="renamingCardId"
+                :renameCard="renameCard"
             />
             <div
                 v-else-if="!accessError"
@@ -327,11 +330,17 @@
                                     :card="card"
                                     :class="{
                                         hidden:
-                                            filtering && !cardVisible(card),
+                                            filtering &&
+                                            !cardVisible(card) &&
+                                            renamingCardId !== card.id,
                                     }"
                                     :has-unread="unreadCardIds.has(card.id)"
                                     :viewers="viewersFor(card.id)"
+                                    :renaming="renamingCardId === card.id"
+                                    :rename="renameCard"
                                     v-model="cardModal"
+                                    @contextmenu="openCardMenu($event, card.id)"
+                                    @renamed="renamingCardId = null"
                                 />
                             </div>
                         </div>
@@ -464,6 +473,36 @@
                 {{ $t("deleteAreaButton") }}
             </button>
         </ModalWindow>
+        <!-- What a right click on a card offers: see `openCardMenu`. -->
+        <ContextMenu ref="contextMenu" />
+        <ModalWindow v-model="moveCardModal">
+            <MoveCardForm
+                v-if="menuCard"
+                :key="menuAsked"
+                :card="menuCard"
+                :areas="areas"
+                :cardsByArea="cards"
+                @cancel="moveCardModal = false"
+                @moved="
+                    (move) => {
+                        moveCardModal = false;
+                        handleCardMovedByDialog(move);
+                    }
+                "
+            />
+        </ModalWindow>
+        <ModalWindow v-model="deleteCardModal">
+            <h2 class="text-4xl text-dark dark:text-white mb-4">
+                {{ $t("deleteCardTitle") }}
+            </h2>
+            <button
+                @click="deleteCard(menuCard)"
+                type="button"
+                class="button bg-primary hover:bg-primary-hover w-full text-center px-6 py-3 rounded-lg text-white cursor-pointer"
+            >
+                {{ $t("deleteCardBtn") }}
+            </button>
+        </ModalWindow>
         <ModalWindow v-model="cardModalOpen" :hideClose="true" wide>
             <CardModal
                 v-if="cardModal && selectedCard"
@@ -481,8 +520,8 @@
                 @labels-changed="loadLabels"
                 v-model="cardModalOpen"
                 @card-updated="handleCardUpdated"
-                @card-deleted="handleCardDeleted"
-                @card-duplicated="handleCardDuplicated"
+                @delete-card="deleteCard(selectedCard)"
+                @duplicate-card="duplicateCard(selectedCard)"
                 @card-moved="handleCardMovedByDialog"
                 @comment-count-updated="handleCommentCountUpdated"
             />
@@ -506,6 +545,8 @@ import {
     ArchiveRestore,
     CopyPlus,
     Download,
+    Maximize2,
+    MoveRight,
     Pencil,
     UserRoundPlus,
     Ban,
@@ -744,16 +785,17 @@ const editCardId = ref(null);
 
 // The currently opened card, resolved from the already-loaded board data so
 // the modal can render instantly without refetching.
-const selectedCard = computed(() => {
-    if (!cardModal.value) return null;
+const selectedCard = computed(() => findCard(cardModal.value));
+
+// A card of this board by its id, in whichever area it is now.
+const findCard = (id) => {
+    if (!id) return null;
     for (const areaId in cards.value) {
-        const found = cards.value[areaId].find(
-            (card) => card.id === cardModal.value,
-        );
+        const found = cards.value[areaId].find((card) => card.id === id);
         if (found) return found;
     }
     return null;
-});
+};
 
 const newAreaName = ref("");
 const newAreaCreation = ref(false);
@@ -896,6 +938,9 @@ const handleCardMoved = (movedCard) => {
         console.error("Item not found in the array.");
     } else {
         const [itemToMove] = cards.value[fromArray].splice(currentIndex, 1);
+        // The card says which area it is in, wherever it was moved from: what
+        // is done with it next goes by that.
+        itemToMove.area = Number(toArray);
         cards.value[toArray].splice(newIndex, 0, itemToMove);
     }
 };
@@ -916,12 +961,141 @@ const handleCardOrderd = (orderdCard) => {
     }
 };
 
+// Looked for by id in every area, not in the one the card names: it may come
+// from somebody whose page has not heard yet that the card was moved.
 const handleCardDeleted = (card) => {
-    const currentIndex = cards.value[card.area].findIndex(
-        (item) => item.id === card.id,
-    );
-    if (currentIndex !== -1) {
-        cards.value[card.area].splice(currentIndex, 1);
+    for (const areaId in cards.value) {
+        const index = cards.value[areaId].findIndex(
+            (item) => item.id === card.id,
+        );
+        if (index !== -1) {
+            cards.value[areaId].splice(index, 1);
+            return;
+        }
+    }
+};
+
+// A right click on a card, in any of the three layouts: what the open card's ⋮
+// offers and renaming it, without opening it first. Somebody who may only read
+// the board can do none of it, and gets the browser's own menu as before.
+const contextMenu = ref(null);
+const menuCardId = ref(null);
+const menuCard = computed(() => findCard(menuCardId.value));
+// The card whose name is being typed over, where the card is.
+const renamingCardId = ref(null);
+const moveCardModal = ref(false);
+const deleteCardModal = ref(false);
+// Counts the dialogs asked for, so that the move form starts anew each time.
+const menuAsked = ref(0);
+
+const openCardMenu = (event, id) => {
+    if (!writeAccess.value) return;
+    const ask = (dialog) => () => {
+        menuCardId.value = id;
+        menuAsked.value += 1;
+        dialog.value = true;
+    };
+    contextMenu.value?.open(event, [
+        {
+            label: $t("openCard"),
+            icon: Maximize2,
+            onSelect: () => (cardModal.value = id),
+        },
+        {
+            label: $t("renameCard"),
+            icon: Pencil,
+            onSelect: () => (renamingCardId.value = id),
+        },
+        {
+            label: $t("moveCard"),
+            icon: MoveRight,
+            onSelect: ask(moveCardModal),
+        },
+        {
+            label: $t("duplicateCard"),
+            icon: CopyPlus,
+            onSelect: () => duplicateCard(findCard(id)),
+        },
+        {
+            label: $t("deleteCardBtn"),
+            icon: Archive,
+            destructive: true,
+            onSelect: ask(deleteCardModal),
+        },
+    ]);
+};
+
+// Saving a card replaces its description, state and due date along with its
+// name, so they are read fresh and sent back as they are: a tile that has
+// missed a change must not undo it by being renamed.
+const renameCard = async (cardID, name) => {
+    const { card } = await $fetch(`/api/data/card?cardID=${cardID}`);
+    const saved = await $fetch("/api/data/card", {
+        method: "PUT",
+        body: {
+            cardID,
+            name,
+            content: card.content,
+            status: card.status,
+            dueDate: card.dueDate,
+        },
+    });
+    handleCardUpdated(saved.card);
+    socket.emit("cardUpdated", {
+        boardId: boardID.value * 1,
+        card: saved.card,
+    });
+};
+
+// A second card with the same title, description, checklist, due date,
+// reminders, people and attachments, and none of the comments, which are a
+// conversation about one card rather than part of what the card is.
+//
+// An open card closes: the copy is a different card, and leaving this one open
+// over a board that now has two would say nothing about which is which. The
+// copy goes directly under the original.
+let duplicating = false;
+const duplicateCard = async (card) => {
+    if (!card || duplicating) return;
+    duplicating = true;
+    try {
+        const { card: copy } = await $fetch("/api/data/card-duplicate", {
+            method: "POST",
+            body: { cardID: card.id },
+        });
+        cardModalOpen.value = false;
+        handleCardDuplicated({ card: copy, after: card });
+        socket.emit("cardCreated", {
+            boardId: boardID.value * 1,
+            card: copy,
+            after: card.id,
+        });
+        await nuxtApp.callHook("app:toast", { message: $t("cardDuplicated") });
+    } catch (err) {
+        console.error("Failed to duplicate card:", err);
+        await nuxtApp.callHook("app:toast", {
+            message: $t("cardDuplicateFailed"),
+        });
+    } finally {
+        duplicating = false;
+    }
+};
+
+const deleteCard = async (card) => {
+    if (!card) return;
+    deleteCardModal.value = false;
+    try {
+        await $fetch("/api/data/card", {
+            method: "DELETE",
+            body: { cardID: card.id },
+        });
+        cardModalOpen.value = false;
+        handleCardDeleted(card);
+        socket.emit("cardDeleted", { boardId: boardID.value * 1, card });
+        await nuxtApp.callHook("app:toast", { message: $t("cardDeleted") });
+    } catch (err) {
+        console.error("Could not delete the card:", err);
+        await nuxtApp.callHook("app:toast", { message: $t("error") });
     }
 };
 
@@ -943,10 +1117,6 @@ const handleCardMovedByDialog = async ({
         handleCardOrderd({ areaId: toAreaId, cardId, newIndex });
     } else {
         handleCardMoved({ cardId, fromAreaId, toAreaId, newIndex });
-        const moved = cards.value[toAreaId].find(
-            (item) => Number(item.id) === Number(cardId),
-        );
-        if (moved) moved.area = toAreaId;
     }
 
     try {
@@ -1499,6 +1669,10 @@ const initSort = () => {
                         areaSnapSuspended.value = true;
                     },
                     group: "cards",
+                    // A card being renamed is a form for the moment, and a
+                    // press in it is for the text.
+                    filter: "form",
+                    preventOnFilter: false,
                     // A touch that starts on a card should be allowed to
                     // become a scroll. Without a delay SortableJS claims the
                     // gesture the moment a finger lands, so swiping the board
@@ -1544,10 +1718,6 @@ const initSort = () => {
                                 toAreaId,
                                 newIndex: event.newIndex,
                             });
-                            const moved = cards.value[toAreaId]?.find(
-                                (item) => Number(item.id) === Number(cardId),
-                            );
-                            if (moved) moved.area = Number(toAreaId);
 
                             try {
                                 await $fetch("/api/data/cardMove", {

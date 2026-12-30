@@ -10,8 +10,8 @@ import {
 } from "./netGuard";
 
 // One request to a URL a user controls (a webhook target, an OAuth client's
-// metadata document), made so that the request cannot be turned against the
-// instance's own network. See netGuard.ts for what is refused and why.
+// metadata document, a file a Trello export links to), made so that the
+// request cannot be turned against the instance's own network. See netGuard.ts for what is refused and why.
 //
 // The request goes out through node:http(s) with the guarded DNS lookup as the
 // socket's `lookup`, so the address that was checked is the address that is
@@ -19,15 +19,19 @@ import {
 // its answer in. IP-literal hosts never reach a lookup, which is why
 // checkUrlShape() checks them first. (node:http rather than fetch(): Node's
 // built-in fetch has no way to take a lookup, and pinning it through undici's
-// Agent would mean a second copy of undici as a dependency. Neither caller
-// needs more than one request without redirects.)
+// Agent would mean a second copy of undici as a dependency. No caller needs
+// more than a GET or a POST, and the redirects below.)
 //
-// Redirects are not followed: a 3xx comes back as it is, which is what both
-// callers want — a webhook delivery reports it as a non-2xx answer, and a
-// metadata document has to be served from the URL that is its id. The body is
-// read up to a cap and no compression is asked for, so a large or
-// decompressing answer cannot exhaust memory. One timeout covers the whole
-// exchange. No cookies, no credentials.
+// Redirects are not followed unless asked for: a 3xx comes back as it is,
+// which is what two of the callers want — a webhook delivery reports it as a
+// non-2xx answer, and a metadata document has to be served from the URL that is
+// its id. A Trello attachment is a redirect to a signed copy, so its download
+// asks for `redirects`; then every hop is checked and pinned exactly like the
+// first, an `authorization` header stays with the origin it was meant for, and
+// a redirect from https to plain http is not taken. The body is read up to a
+// cap and no compression is asked for, so a large or decompressing answer
+// cannot exhaust memory. One timeout covers the whole exchange, every hop
+// included. No cookies, no credentials.
 
 export type SafeFetchErrorCode =
   | "BLOCKED"
@@ -65,6 +69,8 @@ export interface SafeFetchOptions {
   onTooLarge?: "truncate" | "error";
   /** Skip reading the body (it is discarded). */
   readBody?: boolean;
+  /** How many redirects a GET may follow. Default 0: a 3xx is the answer. */
+  redirects?: number;
   /** Default: public addresses only. */
   policy?: NetPolicy;
   /** The DNS lookup to guard. Tests pass a fake one; never real DNS in unit tests. */
@@ -90,19 +96,9 @@ export async function safeFetch(
   opts: SafeFetchOptions = {},
 ): Promise<SafeFetchResult> {
   const policy = opts.policy ?? STRICT_NET_POLICY;
-  const shape = checkUrlShape(input, policy);
-  if (!shape.ok) {
-    const code =
-      shape.reason === "INVALID_URL" || shape.reason === "URL_TOO_LONG"
-        ? "INVALID_URL"
-        : "BLOCKED";
-    throw new SafeFetchError(code, { reason: shape.reason });
-  }
-
-  const url = shape.url;
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const method = opts.method ?? "GET";
+  const redirects = method === "GET" ? Math.max(0, opts.redirects ?? 0) : 0;
+  const signal = AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const headers: Record<string, string> = Object.fromEntries(
     Object.entries(opts.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
   );
@@ -113,8 +109,49 @@ export async function safeFetch(
     headers["content-length"] = String(Buffer.byteLength(opts.body));
   }
 
+  let url = checkedUrl(input, policy);
+  for (let hop = 0; ; hop++) {
+    const result = await requestOnce(url, method, headers, opts, policy, signal);
+    const location = result.headers.location;
+    if (hop >= redirects || !location || ![301, 302, 303, 307, 308].includes(result.status)) {
+      return result;
+    }
+    let next: URL;
+    try {
+      next = new URL(String(location), url);
+    } catch {
+      return result;
+    }
+    // Not to plain http from https: what was asked for over TLS stays on it.
+    if (url.protocol === "https:" && next.protocol !== "https:") return result;
+    // A header meant for one origin is not handed to the next, as fetch() does.
+    if (next.origin !== url.origin) delete headers.authorization;
+    url = checkedUrl(next, policy);
+  }
+}
+
+function checkedUrl(input: string | URL, policy: NetPolicy): URL {
+  const shape = checkUrlShape(input, policy);
+  if (!shape.ok) {
+    const code =
+      shape.reason === "INVALID_URL" || shape.reason === "URL_TOO_LONG"
+        ? "INVALID_URL"
+        : "BLOCKED";
+    throw new SafeFetchError(code, { reason: shape.reason });
+  }
+  return shape.url;
+}
+
+function requestOnce(
+  url: URL,
+  method: "GET" | "POST",
+  headers: Record<string, string>,
+  opts: SafeFetchOptions,
+  policy: NetPolicy,
+  signal: AbortSignal,
+): Promise<SafeFetchResult> {
+  const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const transport = url.protocol === "https:" ? https : http;
-  const signal = AbortSignal.timeout(timeoutMs);
 
   return new Promise<SafeFetchResult>((resolve, reject) => {
     let settled = false;
@@ -128,7 +165,7 @@ export async function safeFetch(
       url,
       {
         method,
-        headers,
+        headers: { ...headers },
         // A fresh connection per request: the pinned lookup is the point, and
         // a pooled socket would have been opened by somebody else's.
         agent: false,

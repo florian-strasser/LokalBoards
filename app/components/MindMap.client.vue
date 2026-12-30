@@ -101,19 +101,37 @@
                 :key="`card-${card.id}`"
                 class="mindmap-node mindmap-card"
                 :class="{
-                    'mindmap-draggable': writeAccess,
-                    hidden: filtering && !cardVisible(card),
+                    'mindmap-draggable':
+                        writeAccess && renamingCardId !== card.id,
+                    'mindmap-renaming': renamingCardId === card.id,
+                    hidden:
+                        filtering &&
+                        !cardVisible(card) &&
+                        renamingCardId !== card.id,
                     'mindmap-dragging': dragging?.kind === 'card' && dragging.id === card.id,
                 }"
                 :style="nodeStyle(place.cards[card.id])"
                 @pointerdown.stop="startDrag($event, 'card', card.id)"
+                @contextmenu="onCardMenu($event, card.id)"
             >
                 <!-- Only the title. On a map the point is the shape of the
                      work, and a tile's status, people and checklist would make
                      every node a paragraph; they are all in the card when it is
                      opened. The ring for something unread stays, because it is
                      not about the card but about what you have not seen. -->
+                <div
+                    v-if="renamingCardId === card.id"
+                    @pointerdown.stop
+                    @contextmenu.stop
+                >
+                    <RenameCardForm
+                        :name="card.name"
+                        :save="(name) => renameCard(card.id, name)"
+                        @done="emits('update:renamingCardId', null)"
+                    />
+                </div>
                 <button
+                    v-else
                     type="button"
                     :data-card-id="card.id"
                     class="mindmap-card-title"
@@ -198,14 +216,19 @@ const props = defineProps({
     cardVisible: { type: Function, default: () => true },
     unreadCardIds: { type: Object, default: () => new Set() },
     cardModal: { type: [String, Number, Boolean, Object], default: false },
+    // The card whose name is being typed over, and what saves it.
+    renamingCardId: { type: Number, default: null },
+    renameCard: { type: Function, default: async () => {} },
 });
 const emits = defineEmits([
     "update:cardModal",
+    "update:renamingCardId",
     "card-created",
     "card-moved",
     "area-new",
     "area-renamed",
     "area-deleted",
+    "card-menu",
 ]);
 
 const MIN_ZOOM = 0.25;
@@ -462,6 +485,14 @@ const setAreaEl = (id, el) => {
 const onCardClick = (event, id) => {
     if (props.writeAccess && event.detail !== 0) return;
     emits("update:cardModal", id);
+};
+
+// A right click on a card is the board's to answer. On a Mac, Ctrl and a click
+// is one too, and begins with an ordinary press: that press is no longer the
+// start of a drag, or letting go would open the card behind the menu.
+const onCardMenu = (event, id) => {
+    dragging.value = null;
+    emits("card-menu", event, id);
 };
 
 // The area's name. Pressed while it is being edited, the press belongs to the

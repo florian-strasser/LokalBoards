@@ -135,11 +135,14 @@ try {
   await page.locator("button", { hasText: /Board duplizieren|Duplicate board/ }).first().click();
   await page.waitForTimeout(700);
 
-  const field = page.locator("input[type=text]").last();
+  // By its button: the page holds the forms of its other dialogs as well.
+  const dialog = page.locator("form", { has: page.locator(
+    "input[type=submit]:is([value='Board duplizieren'], [value='Duplicate board'])") });
+  const field = dialog.locator("input[type=text]");
   check("the dialog opens with the board's name ready to replace",
     (await field.inputValue()) === "Kundenprojekt", await field.inputValue());
   await field.fill("Aus der Oberfläche");
-  await page.locator("input[type=submit]").last().click();
+  await dialog.locator("input[type=submit]").click();
   await page.waitForURL(/\/board\/\d+/, { timeout: 15000 });
   await page.waitForTimeout(1500);
 

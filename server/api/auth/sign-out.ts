@@ -18,6 +18,7 @@ export default authHandler("POST", "anyone", async ({ event, db }) => {
 
   // Signed out means a session was there to end.
   if (result.affectedRows === 0) fail(400, "Logout failed");
+  recheckLiveAccess();
 
   deleteCookie(event, "session_token", {
     path: "/",

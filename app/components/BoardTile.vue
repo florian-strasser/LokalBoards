@@ -4,6 +4,7 @@
         :data-board-id="props.id"
         draggable="false"
         @dragstart.prevent
+        @contextmenu="onContextMenu"
         :style="colorStyle"
         class="relative rounded-lg overflow-clip group"
         :class="color ? 'board-tile-colored' : 'bg-primary'"
@@ -71,48 +72,20 @@
                          that only appears when the pointer is over it is not an easier
                          way to reach anything. -->
                     <ActionMenu plain floating :tooltip="$t('moreOptions')">
-                        <template v-if="props.owned">
-                            <button
-                                type="button"
-                                :class="menuItemClass"
-                                @click="emit('settings', props.id)"
-                            >
-                                <Pencil class="size-4 shrink-0" />
-                                {{ $t("boardSettings") }}
-                            </button>
-                            <button
-                                type="button"
-                                :class="menuItemClass"
-                                @click="emit('invite', props.id)"
-                            >
-                                <UserRoundPlus class="size-4 shrink-0" />
-                                {{ $t("inviteUsers") }}
-                            </button>
-                            <button
-                                type="button"
-                                :class="menuItemClass"
-                                @click="emit('duplicate', props.id)"
-                            >
-                                <CopyPlus class="size-4 shrink-0" />
-                                {{ $t("duplicateBoard") }}
-                            </button>
-                            <button
-                                type="button"
-                                :class="menuItemDestructiveClass"
-                                @click="emit('delete', props.id)"
-                            >
-                                <Archive class="size-4 shrink-0" />
-                                {{ $t("deleteBoard") }}
-                            </button>
-                        </template>
                         <button
-                            v-else
+                            v-for="entry in menuEntries"
+                            :key="entry.label"
                             type="button"
-                            :class="menuItemDestructiveClass"
-                            @click="emit('leave', props.id)"
+                            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-dark dark:text-white"
+                            :class="
+                                entry.destructive
+                                    ? 'hover:bg-primary-hover/10 hover:text-primary-hover'
+                                    : 'hover:bg-primary/10 hover:text-primary'
+                            "
+                            @click="entry.onSelect"
                         >
-                            <Ban class="size-4 shrink-0" />
-                            {{ $t("leaveBoard") }}
+                            <component :is="entry.icon" class="size-4 shrink-0" />
+                            {{ entry.label }}
                         </button>
                     </ActionMenu>
                 </div>
@@ -184,6 +157,7 @@ import {
     Pencil,
     UserRoundPlus,
 } from "@lucide/vue";
+import type { ContextMenuEntry } from "./ContextMenu.vue";
 import { boardTextColor, normalizeBoardColor } from "@/utils/boardColor";
 const props = defineProps({
     id: Number,
@@ -207,13 +181,57 @@ const props = defineProps({
 });
 
 // The board id, so whoever holds the dialogs knows which board was asked about.
-const emit = defineEmits(["settings", "invite", "duplicate", "delete", "leave"]);
+// `context-menu` comes with the event and the entries: the dashboard has one
+// menu for all of its tiles, and opens it where the pointer is.
+const emit = defineEmits([
+    "settings",
+    "invite",
+    "duplicate",
+    "delete",
+    "leave",
+    "context-menu",
+]);
 
-// The board page's and the dashboard's menu items, to the letter.
-const menuItemClass =
-    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-dark hover:bg-primary/10 hover:text-primary dark:text-white";
-const menuItemDestructiveClass =
-    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-dark hover:bg-primary-hover/10 hover:text-primary-hover dark:text-white";
+// What the ⋮ opens and what a right click on the tile opens. One list, so the
+// two are the same menu.
+const menuEntries = computed<ContextMenuEntry[]>(() =>
+    props.owned
+        ? [
+              {
+                  label: $t("boardSettings"),
+                  icon: Pencil,
+                  onSelect: () => emit("settings", props.id),
+              },
+              {
+                  label: $t("inviteUsers"),
+                  icon: UserRoundPlus,
+                  onSelect: () => emit("invite", props.id),
+              },
+              {
+                  label: $t("duplicateBoard"),
+                  icon: CopyPlus,
+                  onSelect: () => emit("duplicate", props.id),
+              },
+              {
+                  label: $t("deleteBoard"),
+                  icon: Archive,
+                  destructive: true,
+                  onSelect: () => emit("delete", props.id),
+              },
+          ]
+        : [
+              {
+                  label: $t("leaveBoard"),
+                  icon: Ban,
+                  destructive: true,
+                  onSelect: () => emit("leave", props.id),
+              },
+          ],
+);
+
+const onContextMenu = (event: MouseEvent) => {
+    if (props.showMenu) emit("context-menu", event, menuEntries.value);
+};
 
 // Re-validated here rather than trusted: the value is written into a CSS custom
 // property, and a stored colour predating validation (or one an API client

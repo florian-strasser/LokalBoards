@@ -124,6 +124,8 @@
   "deleteBoardTitle": "¿Archivar este tablero?",
   "deleteCardBtn": "Archivar tarjeta",
   "deleteCardTitle": "¿Archivar esta tarjeta?",
+  "openCard": "Abrir tarjeta",
+  "renameCard": "Renombrar tarjeta",
   "deleteGroup": "Eliminar grupo",
   "deleteGroupBtn": "Eliminar grupo",
   "deleteGroupText": "El grupo se elimina y sus tableros vuelven a los tableros sin agrupar — los tableros no se eliminan.",

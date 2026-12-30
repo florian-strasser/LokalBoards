@@ -42,6 +42,7 @@ export default authHandler("POST", "user", async ({ event, db, session }) => {
       "DELETE FROM `session` WHERE `userId` = ? AND `token` != ?",
       [session.user.id, hashToken(currentSessionToken)],
     );
+    recheckLiveAccess();
   }
 
   return {

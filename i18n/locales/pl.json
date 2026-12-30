@@ -124,6 +124,8 @@
   "deleteBoardTitle": "Zarchiwizować tę tablicę?",
   "deleteCardBtn": "Zarchiwizuj kartę",
   "deleteCardTitle": "Zarchiwizować tę kartę?",
+  "openCard": "Otwórz kartę",
+  "renameCard": "Zmień nazwę karty",
   "deleteGroup": "Usuń grupę",
   "deleteGroupBtn": "Usuń grupę",
   "deleteGroupText": "Grupa zostanie usunięta, a jej tablice wrócą do niepogrupowanych — same tablice nie zostaną usunięte.",

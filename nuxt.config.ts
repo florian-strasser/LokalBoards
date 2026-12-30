@@ -51,7 +51,9 @@ export default defineNuxtConfig({
     // MCP client sees in the handshake, and as a second copy it silently fell
     // two releases behind.
     version: pkg.version,
-    enabled: process.env.NUXT_MCP || true,
+    // Always built in. NUXT_MCP=false turns it off when the server starts
+    // (server/utils/mcpSwitch.ts), which is when a Docker image reads its
+    // variables; this option is settled at build time.
   },
   runtimeConfig: {
     // Written into exports, so a board file says which version produced it.
@@ -82,6 +84,8 @@ export default defineNuxtConfig({
     },
     appName: process.env.NUXT_APP_NAME || "LokalBoards",
     language: process.env.NUXT_LANGUAGE || "en",
+    // "false" turns the MCP server off (server/utils/mcpSwitch.ts).
+    mcp: process.env.NUXT_MCP || "",
     boardsUrl: process.env.NUXT_BOARDS_URL || "http://localhost:3000",
     // How many days a login session stays valid. Defaults to 1 day.
     sessionMaxAgeDays: process.env.NUXT_SESSION_MAX_AGE_DAYS || "1",

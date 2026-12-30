@@ -1,7 +1,7 @@
 import { removeBoardCompletely } from "./boardCleanup";
 import { getBoardMemberIds } from "./boardMembers";
 import { notifyDashboards } from "./dashboardNotify";
-import { emitToBoard } from "./socket";
+import { emitToBoard, recheckLiveAccess } from "./socket";
 // The same parser the tile and the picker use, so a colour cannot be stored in
 // a form the UI would then refuse to render.
 import { normalizeBoardColor } from "../../app/utils/boardColor";
@@ -100,6 +100,8 @@ export async function updateBoard(
 
   const updated = await boardById(db, board.id);
   if (!updated) return null;
+  // Made private: whoever was only looking on is not to hear it any more.
+  if (updated.status !== board.status) recheckLiveAccess();
   emitToBoard(
     board.id,
     "updateBoard",

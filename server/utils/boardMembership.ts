@@ -1,3 +1,5 @@
+import { recheckLiveAccess } from "./socket";
+
 /**
  * Remove a collaborator from a board and clean up everything that hung off that
  * membership. Shared by the two paths that can end it — the owner revoking an
@@ -16,6 +18,8 @@ export async function removeBoardMember(
     [boardId, memberId],
   );
   if (!result.affectedRows) return false;
+  // A tab they still have the board open in stops hearing it.
+  recheckLiveAccess();
 
   // Their webhook subscriptions for this board must stop firing: access is
   // gone, so the deliveries would leak card and comment content.
