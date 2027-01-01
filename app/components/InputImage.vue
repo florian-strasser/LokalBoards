@@ -120,43 +120,18 @@ const handleFileUpload = (event: Event) => {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
         const file = target.files[0];
+        // Forgotten, or choosing the same file once more would change nothing
+        // and a failed upload could not be tried again.
+        target.value = "";
         if (file.type.startsWith("image/")) {
             uploadImage(file);
         }
     }
 };
 
+const upload = useImageUpload();
 const uploadImage = async (file: File) => {
-    try {
-        // Upload the file to the server
-        const imageUrl = await uploadFileToServer(file);
-        data.value = imageUrl;
-    } catch (error) {
-        console.error("Error uploading image:", error);
-        // Fallback: embed the image as a full base64 data URL so it still shows
-        // (a valid data URI, not the bare base64 payload).
-        const fileReader = new FileReader();
-        fileReader.onload = () => {
-            data.value = fileReader.result;
-        };
-        fileReader.readAsDataURL(file);
-    }
-};
-
-const uploadFileToServer = async (file: File) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("purpose", props.purpose);
-
-    // Use the image-specific endpoint, which accepts png/jpeg/gif/webp. The
-    // generic /api/upload (for card attachments) only allows png/jpeg among
-    // images, so webp/gif thumbnails failed there. Throw on failure so the
-    // caller's base64 fallback runs.
-    const response = await $fetch("/api/upload/image", {
-        method: "POST",
-        body: formData,
-    });
-
-    return response.imageUrl;
+    const url = await upload(file, props.purpose);
+    if (url) data.value = url;
 };
 </script>

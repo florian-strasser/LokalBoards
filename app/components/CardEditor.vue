@@ -185,6 +185,22 @@ import StarterKit from "@tiptap/starter-kit";
 
 const model = defineModel();
 const emojiIndex = useEmojiIndex();
+const uploadImage = useImageUpload();
+
+// Pictures dropped or pasted into the text, each where `position` says at the
+// moment it has arrived on the server.
+const insertImages = async (currentEditor, files, position) => {
+    for (const file of files) {
+        const src = await uploadImage(file);
+        if (!src) continue;
+        currentEditor
+            .chain()
+            .insertContentAt(position(), { type: "image", attrs: { src } })
+            .focus()
+            .run();
+    }
+    model.value = htmlToMarkdown(editor.value.getHTML());
+};
 
 const editor = useEditor({
     // The model is Markdown; TipTap works in HTML, so convert on load/save.
@@ -243,86 +259,14 @@ const editor = useEditor({
                 "image/webp",
                 "image/avif",
             ],
-            onDrop: async (currentEditor, files, pos) => {
-                for (const file of files) {
-                    try {
-                        const response = await uploadImage(file);
-                        if (response.image) {
-                            currentEditor
-                                .chain()
-                                .insertContentAt(pos, {
-                                    type: "image",
-                                    attrs: {
-                                        src: response.image,
-                                    },
-                                })
-                                .focus()
-                                .run();
-                        }
-                    } catch (error) {
-                        console.error("Failed to upload image:", error);
-                        // Fallback to base64 if upload fails
-                        const fileReader = new FileReader();
-                        fileReader.readAsDataURL(file);
-                        fileReader.onload = () => {
-                            currentEditor
-                                .chain()
-                                .insertContentAt(pos, {
-                                    type: "image",
-                                    attrs: {
-                                        src: fileReader.result,
-                                    },
-                                })
-                                .focus()
-                                .run();
-                        };
-                    }
-                }
-                model.value = htmlToMarkdown(editor.value.getHTML());
-            },
-            onPaste: async (currentEditor, files) => {
-                for (const file of files) {
-                    try {
-                        const response = await uploadImage(file);
-                        if (response.image) {
-                            currentEditor
-                                .chain()
-                                .insertContentAt(
-                                    currentEditor.state.selection.anchor,
-                                    {
-                                        type: "image",
-                                        attrs: {
-                                            src: response.image,
-                                        },
-                                    },
-                                )
-                                .focus()
-                                .run();
-                        }
-                    } catch (error) {
-                        console.error("Failed to upload image:", error);
-                        // Fallback to base64 if upload fails
-                        const fileReader = new FileReader();
-                        fileReader.readAsDataURL(file);
-                        fileReader.onload = () => {
-                            currentEditor
-                                .chain()
-                                .insertContentAt(
-                                    currentEditor.state.selection.anchor,
-                                    {
-                                        type: "image",
-                                        attrs: {
-                                            src: fileReader.result,
-                                        },
-                                    },
-                                )
-                                .focus()
-                                .run();
-                        };
-                    }
-                }
-                model.value = htmlToMarkdown(editor.value.getHTML());
-            },
+            onDrop: (currentEditor, files, pos) =>
+                insertImages(currentEditor, files, () => pos),
+            onPaste: (currentEditor, files) =>
+                insertImages(
+                    currentEditor,
+                    files,
+                    () => currentEditor.state.selection.anchor,
+                ),
         }),
         TaskList,
         TaskItem,
@@ -391,53 +335,16 @@ const addImage = async () => {
             editor.value.chain().focus().setImage({ src: url }).run();
         } else {
             // If it's a local file path, upload it first
-            try {
-                const fileInput = document.createElement("input");
-                fileInput.type = "file";
-                fileInput.accept = "image/*";
-                fileInput.onchange = async (e) => {
-                    const file = (e.target as HTMLInputElement).files?.[0];
-                    if (file) {
-                        const response = await uploadImage(file);
-                        if (response.image) {
-                            editor.value
-                                .chain()
-                                .focus()
-                                .setImage({ src: response.image })
-                                .run();
-                        }
-                    }
-                };
-                fileInput.click();
-            } catch (error) {
-                console.error("Failed to upload image:", error);
-            }
+            const fileInput = document.createElement("input");
+            fileInput.type = "file";
+            fileInput.accept = "image/*";
+            fileInput.onchange = async (e) => {
+                const file = (e.target as HTMLInputElement).files?.[0];
+                const src = file && (await uploadImage(file));
+                if (src) editor.value.chain().focus().setImage({ src }).run();
+            };
+            fileInput.click();
         }
-    }
-};
-
-const uploadImage = async (file: File) => {
-    try {
-        const formData = new FormData();
-        formData.append("image", file);
-
-        const response = await $fetch("/api/upload/image", {
-            method: "POST",
-            body: formData,
-        });
-
-        if (!response.success) {
-            throw new Error("Failed to upload image");
-        }
-
-        if (response.success && response.imageUrl) {
-            return { image: response.imageUrl };
-        } else {
-            throw new Error("Invalid response from server");
-        }
-    } catch (error) {
-        console.error("Image upload failed:", error);
-        return { error: `Error uploading image: ${error.message}` };
     }
 };
 

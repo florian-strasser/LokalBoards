@@ -34,10 +34,15 @@ export default defineNitroPlugin((nitroApp: NitroApp) => {
   // package itself, kept current in package.json, takes the connections
   // instead. This has to be set before the server starts listening, as it is
   // here: the options are read once, then.
+  //
+  // It takes messages of 100 MB unless told otherwise, from anybody, signed in
+  // or not. Engine.IO's own limit, 1 MB, covers the connections it opens itself
+  // and its polling, so it is passed on. A message is one card, one comment or
+  // one board's settings, with its files as links.
   const { options } = nitroApp.h3App;
   options.websocket = {
     ...options.websocket,
-    wss: new WebSocketServer({ noServer: true }),
+    wss: new WebSocketServer({ noServer: true, maxPayload: engine.opts.maxHttpBufferSize }),
   } as typeof options.websocket;
 
   const db = setupDatabase();

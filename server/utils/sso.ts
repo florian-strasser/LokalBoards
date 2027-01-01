@@ -224,6 +224,11 @@ export function claimsAreValid(
 //   "email"                     → claims.email
 //   "email,primary_email"       → whichever of the two has something in it
 //   "data.attributes.mail"      → claims.data.attributes.mail
+//
+// The name as a whole comes first, before it is taken apart at its dots: a SAML
+// attribute is usually called by a URL or an OID, such as
+// `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` or
+// `urn:oid:0.9.2342.19200300.100.1.3`, and read as a path those find nothing.
 export function pickClaim(
   source: Record<string, any>,
   spec: string,
@@ -231,10 +236,13 @@ export function pickClaim(
   for (const candidate of String(spec).split(",")) {
     const path = candidate.trim();
     if (!path) continue;
-    let value: any = source;
-    for (const step of path.split(".")) {
-      value = value?.[step];
-      if (value === undefined || value === null) break;
+    let value: any = source[path];
+    if (value === undefined || value === null) {
+      value = source;
+      for (const step of path.split(".")) {
+        value = value?.[step];
+        if (value === undefined || value === null) break;
+      }
     }
     // A number is a perfectly good subject — GitHub's is one — so anything that
     // is not an object and has some text to it counts.

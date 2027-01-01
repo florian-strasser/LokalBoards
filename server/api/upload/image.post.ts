@@ -1,6 +1,7 @@
 import { createError, defineEventHandler } from "h3";
 import { requireUploader } from "../../utils/auth";
 import { readUpload, writeUpload, type UploadKinds } from "../../utils/fileUtils";
+import { MAX_IMAGE_BYTES } from "../../../shared/utils/attachmentSize";
 import { toWebp, widthFor, type ImagePurpose } from "../../utils/imageProcessing";
 
 // What arrives may be any of these; what is kept is always WebP.
@@ -11,13 +12,11 @@ const IMAGES: UploadKinds = {
   "image/webp": { extension: "webp", magic: [0x52, 0x49, 0x46, 0x46] },
 };
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
 // A picture the app shows itself: one pasted into a card, or somebody's avatar.
 export default defineEventHandler(async (event) => {
   try {
     await requireUploader(event);
-    const { parts, data } = await readUpload(event, IMAGES, MAX_FILE_SIZE, (parts) =>
+    const { parts, data } = await readUpload(event, IMAGES, MAX_IMAGE_BYTES, (parts) =>
       parts.find((part) => part.name === "image" || part.name === "file"),
     );
 

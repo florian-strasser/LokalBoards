@@ -311,6 +311,66 @@ try {
   check("a connection that sends pings and reads no answers is closed", flood.readyState !== WebSocket.OPEN, `after ${pings} pings`);
   flood.terminate();
 
+  // A message may arrive in as many pieces as its sender likes. Up to ws 8.23.3
+  // the time it took to put them together grew with their square, and nobody
+  // else was answered meanwhile.
+  const slow = new WebSocket(`${BASE.replace("http", "ws")}/socket.io/?EIO=4&transport=websocket`);
+  slow.on("error", () => {});
+  await new Promise((r) => slow.on("open", r));
+  const PIECES = 250_000;
+  const header = Buffer.alloc(14);
+  header[0] = 0x82; // one whole binary message,
+  header[1] = 0x80 | 127; // masked, its length in the next eight bytes
+  header.writeBigUInt64BE(BigInt(PIECES), 2);
+  slow._socket.setNoDelay(true);
+  slow._socket.write(header);
+  let longest = 0;
+  let sending = true;
+  const answers = (async () => {
+    while (sending) {
+      const asked = performance.now();
+      // Held up for long enough, the connection is dropped. That counts as waiting.
+      await fetch(`${BASE}/api/health`).then((r) => r.text()).catch(() => {});
+      longest = Math.max(longest, performance.now() - asked);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  })();
+  for (let i = 0; i < PIECES && !slow._socket.destroyed; i++) {
+    slow._socket.write(Buffer.alloc(1));
+    if (i % 2 === 0) await new Promise((r) => setImmediate(r));
+  }
+  await new Promise((r) => setTimeout(r, 500));
+  sending = false;
+  await answers;
+  check("a message in a great many pieces does not keep the others waiting", longest < 1500, `${Math.round(longest)} ms`);
+  slow.terminate();
+
+  // A message is one card, one comment or one board's settings. Without a limit
+  // the server keeps up to 100 MB of one in memory, for anybody who connects.
+  const big = new WebSocket(`${BASE.replace("http", "ws")}/socket.io/?EIO=4&transport=websocket`);
+  big.on("error", () => {});
+  await new Promise((r) => big.on("open", r));
+  const closed = new Promise((r) => { big.on("close", r); setTimeout(r, 3000, "still open"); });
+  big.send(Buffer.alloc(1_000_001));
+  const code = await closed;
+  check("a message of more than 1 MB ends the connection", code === 1009, String(code));
+  big.terminate();
+
+  const writer = io(BASE, { extraHeaders: { cookie: editor.cookie }, transports: ["websocket"], forceNew: true, reconnectionDelay: 200 });
+  sockets.push(writer);
+  await new Promise((r) => writer.once("connect", r));
+  const update = (length, name) => ({ boardId, card: { ...fake, name, content: "x".repeat(length) }, attachments: [] });
+  arrived = heard(asOwner, "updateCard", 3000);
+  writer.emit("cardUpdated", update(950_000, "Long"));
+  check("a card with 950,000 characters still reaches the others", (await arrived)?.card?.content?.length === 950_000);
+  const back = new Promise((r) => { writer.once("disconnect", () => writer.once("connect", () => r(true))); setTimeout(r, 6000, false); });
+  arrived = heard(asOwner, "updateCard", 2000);
+  writer.emit("cardUpdated", update(1_200_000, "Too long"));
+  check("a longer one does not, and its sender is connected again by itself", (await arrived) === null && (await back));
+  arrived = heard(asOwner, "updateCard", 3000);
+  writer.emit("cardUpdated", update(10, "Short again"));
+  check("and is heard as before", (await arrived)?.card?.name === "Short again");
+
   // ----------------------------------------------------- one link, once ----
   console.log("\npassword links");
   await account("Reset", "reset@example.test");

@@ -1,3 +1,17 @@
+## v0.46.1
+
+### Security
+
+- **One connection could stop the server from answering anybody else.** `ws`, which carries the live updates, put a message that arrives in very many pieces together in a time that grew with their square. Nobody had to sign in for it: 400 KB sent one byte at a time straight to the app kept it from answering for 20 seconds, and could be sent again. Nothing could be read or changed this way. `ws` 8.23.4 takes no measurable time for the same message. An instance that can be reached from the internet should update soon. `tests/security` sends such a message and watches how long the others wait.
+- **A live message can be 1 MB at most.** Until now an instance took messages of up to 100 MB and kept them in memory until they were complete, from anybody who connected, signed in or not. Five connections were enough to fill 445 MB. A message is one card, one comment or one board's settings, and the files on a card are only linked in it, so 1 MB is a card with about a million characters. Should somebody write a longer one, it is saved as ever and the others see it when they reload the page.
+- **`minimatch` 11.0.33** is updated for three advisories about patterns that take too much time or memory. It comes with the library that writes a board's ZIP export, which LokalBoards gives no patterns, so there was nothing to reach.
+- **`glob` 15.0.21 and `js-yaml` 4.3.3** are updated for five more. They take part in building LokalBoards and are not in what you run.
+
+### Fixes
+
+- **A picture that cannot be uploaded says so.** In a card or a comment, a picture that is over 10 MB, of a kind the server does not take, or cut off on the way was left out without a word. As the picture of a board or a profile it was written into the database instead, past the limits the server had just applied: a picture of 12 MB became 16.8 MB in the list of boards, loaded by everybody on that board with every visit to the dashboard. Now a message names the file that failed, nothing is stored in its place, and the same file can be chosen again. Pictures stored that way before keep working. Uploading such a board's picture once more makes it a file.
+- **SAML sign-ins find the address and the name under Microsoft's names and under OIDs.** Such an attribute is called something like `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` or `urn:oid:2.16.840.1.113730.3.1.241`, and the dots in it were taken for steps into nested fields, so it was never found, although the documentation lists these names as recognised. With Entra ID and ADFS the Name ID was used as the address instead, even where it is not one, and the part before the `@` as the name. With `NUXT_SAML_ATTRIBUTE_EMAIL` set to an OID or a URL, as the documentation shows, nobody could sign in at all. The name is looked up as it stands first now, and only then read as a path, so `data.attributes.name` for an OpenID Connect provider works as before. Three things to know when updating: accounts that already exist stay linked and keep the name and address they have, which an administrator can correct under **Users**; `NUXT_SAML_ALLOWED_DOMAINS` is compared with the address from the attribute, which can be on another domain than the Name ID; and a `NUXT_SAML_ATTRIBUTE_SUBJECT` with dots in it, ignored until now, takes effect, so people are linked once more by their address at their next sign-in.
+
 ## v0.46.0
 
 ### New Features

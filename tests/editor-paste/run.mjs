@@ -8,6 +8,10 @@
 // exactly and checks that one picture arrives, that it is ours, and that a
 // paste carrying no file still behaves as it always did.
 //
+// And a picture that cannot be uploaded is said to have failed, in a text and as
+// a board's picture. It used to be left out of the text without a word, and
+// written into the board as a `data:` URL of any size.
+//
 // Requires a built app (`npm run build`) and the credentials in `.env.local`.
 // Creates and drops a database of its own; it never touches an existing one.
 import fs from "node:fs";
@@ -72,6 +76,7 @@ try {
     .find((x) => x.startsWith("session_token="));
 
   const [[me]] = await c.query("SELECT id FROM `user` LIMIT 1");
+  await c.query("UPDATE `user` SET onboarded = 1 WHERE id = ?", [me.id]);
   const [board] = await c.execute("INSERT INTO boards (user, name, status) VALUES (?,?,?)", [me.id, "Paste", "private"]);
   const boardId = board.insertId;
   const [area] = await c.execute("INSERT INTO areas (board, name, sort) VALUES (?,?,?)", [boardId, "Todo", 0]);
@@ -86,6 +91,7 @@ try {
 
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(10000);
   await page.context().addCookies([{ name: "session_token", value: cookie.split("=").slice(1).join("="),
     domain: "127.0.0.1", path: "/" }]);
 
@@ -156,6 +162,60 @@ try {
   await page.waitForTimeout(600);
   check("pasting text with no picture in it still works",
     (await page.locator(".tiptap").first().innerText()).includes("pasted text"));
+
+  // ------------------------------------- pictures that cannot be uploaded ---
+  const noise = Buffer.alloc(2100 * 2000 * 3);
+  for (let i = 0; i < noise.length; i++) noise[i] = (Math.random() * 256) | 0;
+  const plain = sharp({ create: { width: 60, height: 40, channels: 3, background: { r: 200, g: 60, b: 20 } } });
+  const good = { name: "photo.jpg", mimeType: "image/jpeg", buffer: await plain.clone().jpeg().toBuffer() };
+  const refused = [
+    ["over 10 MB", { name: "big.png", mimeType: "image/png",
+      buffer: await sharp(noise, { raw: { width: 2100, height: 2000, channels: 3 } }).png().toBuffer() }, /big\.png.*10 MB/],
+    ["of a kind the server does not take", { name: "small.avif", mimeType: "image/avif", buffer: await plain.clone().avif().toBuffer() }, /small\.avif/],
+    ["cut off on the way", good, /photo\.jpg/],
+  ];
+  const toast = (text) => page.locator("div.fixed.bottom-8.right-8 > div").filter({ hasText: text }).first()
+    .waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const cutOff = (on) => on
+    ? page.route("**/api/upload/image", (route) => route.abort("connectionreset"))
+    : page.unroute("**/api/upload/image");
+
+  for (const [what, file, message] of refused) {
+    if (file === good) await cutOff(true);
+    await openEditor();
+    await page.evaluate(({ base64, name, type }) => {
+      const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], name, { type }));
+      document.querySelector(".tiptap").dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }),
+      );
+    }, { base64: file.buffer.toString("base64"), name: file.name, type: file.mimeType });
+    check(`a pasted picture ${what} is said to have failed`, await toast(message));
+  }
+  await cutOff(false);
+
+  // A board's own picture.
+  const image = async () => (await c.query("SELECT image FROM boards WHERE id = ?", [boardId]))[0][0].image;
+  await c.query("UPDATE boards SET image = NULL WHERE id = ?", [boardId]);
+  await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
+  await page.locator(`[data-board-id="${boardId}"]`).first().click({ button: "right" });
+  await page.locator('[role="menu"]').getByRole("menuitem", { name: /Board-Einstellungen|Board settings/ }).click();
+  // Not the one for a new board, which is on the page as well, out of sight.
+  const form = page.locator('form:has(input[value="Board speichern"], input[value="Save board"])');
+  const preview = form.locator("img.rounded-lg");
+  for (const [what, file, message] of refused) {
+    if (file === good) await cutOff(true);
+    await form.locator('input[type="file"]').setInputFiles(file);
+    check(`a board's picture ${what} is said to have failed`, await toast(message));
+    check("and is not shown as if it had worked", (await preview.count()) === 0);
+  }
+  await cutOff(false);
+  await form.locator('input[type="file"]').setInputFiles(good);
+  await preview.waitFor({ timeout: 5000 }).catch(() => {});
+  await form.locator('input[type="submit"]').click();
+  await page.waitForTimeout(1200);
+  check("the same file, chosen once more, is uploaded and kept as a file", /^\/api\/uploads\/.+\.webp$/.test(await image() ?? ""), String(await image()).slice(0, 60));
 } catch (error) {
   console.error(`\n FAIL  the run stopped early — ${error.message.split("\n")[0]}`);
   failures++;
