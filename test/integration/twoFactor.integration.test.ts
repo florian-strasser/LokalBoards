@@ -1,3 +1,4 @@
+import { scryptSync } from "node:crypto";
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
 // The code rules against a real database: a code works once, five tries and
@@ -26,6 +27,7 @@ const {
   MAX_ATTEMPTS,
   resendCode,
   startChange,
+  startSignIn,
   twoFactorStateOf,
 } = await import("../../server/utils/twoFactor");
 
@@ -116,6 +118,22 @@ describe("two-factor codes (integration, real MySQL)", () => {
     expect((await checkCode(db(), row, ["enable"], second)).result).toBe("ok");
   });
 
+  // Hashing a code takes a tenth of a second, and a double click falls into it.
+  it("sends one code for two clicks, and the one that was sent works", async () => {
+    for (const gap of [0, 20, 60]) {
+      await resetData();
+      await insertUser("u1");
+      sent.length = 0;
+      const first = startChange(db(), "u1", "enable");
+      await new Promise((resolve) => setTimeout(resolve, gap));
+      const second = startChange(db(), "u1", "enable");
+      expect((await Promise.all([first, second])).sort()).toEqual(["sent", "wait"]);
+      expect(sent).toHaveLength(1);
+      const checked = await checkCode(db(), changeRowOf("u1"), ["enable"], lastCode());
+      expect(checked.result).toBe("ok");
+    }
+  });
+
   it("stops sending after five codes", async () => {
     await startChange(db(), "u1", "enable");
     const row = changeRowOf("u1");
@@ -152,12 +170,47 @@ describe("two-factor codes (integration, real MySQL)", () => {
     expect(Number(rows[0].c)).toBe(0);
   });
 
-  it("stores the code's hash, not the code", async () => {
+  // A fast hash of six digits is searched in a second by whoever has the table,
+  // so what is stored has to be the slow one, salted with the row's id.
+  it("stores the code's scrypt hash, not the code", async () => {
     await startChange(db(), "u1", "enable");
     const code = lastCode();
-    const [rows]: any = await db().execute("SELECT `codeHash` FROM `two_factor_codes`");
+    const [rows]: any = await db().execute("SELECT `id`, `codeHash` FROM `two_factor_codes`");
+    expect(rows[0].id).toBe("settings:u1");
     expect(rows[0].codeHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(rows[0].codeHash).not.toContain(code);
+    expect(rows[0].codeHash).toBe(
+      scryptSync(code, rows[0].id, 32, { N: 2 ** 14, r: 8, p: 5 }).toString("hex"),
+    );
+  });
+
+  it("has room for the row of an account with the longest id there can be", async () => {
+    // `user`.`id` is varchar(36), which is also how long a UUID is.
+    const id = "f".repeat(36);
+    await insertUser(id);
+    expect(await startChange(db(), id, "enable")).toBe("sent");
+    const checked = await checkCode(db(), changeRowOf(id), ["enable"], lastCode());
+    expect(checked).toMatchObject({ result: "ok", userId: id });
+  });
+
+  it("keeps a sign-in's row apart from a settings change's", async () => {
+    const event: any = {
+      node: {
+        req: { headers: {}, socket: {} },
+        res: { getHeader: () => undefined, setHeader: () => {}, removeHeader: () => {} },
+      },
+    };
+    expect(await startSignIn(event, db(), "u1")).toBe("sent");
+    const code = lastCode();
+    expect(await startChange(db(), "u1", "enable")).toBe("sent");
+    const [rows]: any = await db().execute(
+      "SELECT `id`, `codeHash` FROM `two_factor_codes` WHERE `purpose` = 'sign-in'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows[0].codeHash).toBe(
+      scryptSync(code, rows[0].id, 32, { N: 2 ** 14, r: 8, p: 5 }).toString("hex"),
+    );
+    expect(await checkCode(db(), rows[0].id, ["sign-in"], code)).toMatchObject({ result: "ok" });
   });
 
   it("asks for a code when the owner, an administrator or the instance says so", () => {

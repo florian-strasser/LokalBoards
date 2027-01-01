@@ -1,3 +1,13 @@
+## v0.46.2
+
+### Security
+
+- **Two-factor codes are kept as slow hashes.** The six-digit code of a two-factor sign-in was stored as a SHA-256 hash, like the long random tokens of sessions and links. There are only a million codes, so somebody who could read the database, a copy of it for example, could find the code behind such a hash in under a second. They still needed the account's password, and to be in time: a code works for ten minutes, once, and only in the browser the password was typed in. Codes are hashed with scrypt now, where every guess takes about a tenth of a second and 16 MB of memory. Nothing to do when updating. Somebody who was sent a code just before the update asks for a new one. Sessions, links and API keys stay as they are, since nobody can go through all values of a long random token.
+
+### Fixes
+
+- **Two quick clicks on switching two-factor sign-in on or off send one code.** Two requests at the very same moment could send two codes, of which only one worked, or end in a server error. The second is now told to wait, as it already was a moment later.
+
 ## v0.46.1
 
 ### Security
